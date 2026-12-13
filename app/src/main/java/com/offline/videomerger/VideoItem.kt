@@ -4,6 +4,7 @@ import android.net.Uri
 
 data class VideoItem(
     val uriString: String,
+    val realPath: String?,
     val name: String,
     val sizeBytes: Long,
     val durationSec: Double,

@@ -3,10 +3,13 @@ package com.offline.videomerger
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -26,12 +29,20 @@ import com.arthenica.ffmpegkit.FFprobeKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Collections
 
 class MainActivity : AppCompatActivity() {
 
     private val queue = mutableListOf<VideoItem>()
     private lateinit var adapter: QueueAdapter
+    private var selectedCutVideo: VideoItem? = null
+
+    private lateinit var btnStoragePerm: Button
+    private lateinit var btnTabMerge: Button
+    private lateinit var btnTabCut: Button
+    private lateinit var sectionMerge: View
+    private lateinit var sectionCut: View
 
     private lateinit var tvStats: TextView
     private lateinit var tvStatus: TextView
@@ -39,6 +50,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spMode: Spinner
     private lateinit var spResolution: Spinner
     private lateinit var btnMerge: Button
+
+    private lateinit var tvCutInfo: TextView
+    private lateinit var etStartTime: EditText
+    private lateinit var etEndTime: EditText
+    private lateinit var etCutOutputName: EditText
+    private lateinit var spCutMode: Spinner
+    private lateinit var btnStartCut: Button
+
     private lateinit var btnCancel: Button
     private lateinit var progressBar: ProgressBar
 
@@ -58,10 +77,7 @@ class MainActivity : AppCompatActivity() {
             val probed = withContext(Dispatchers.IO) {
                 uris.mapNotNull { uri ->
                     try {
-                        contentResolver.takePersistableUriPermission(
-                            uri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        )
+                        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     } catch (_: Exception) {
                     }
                     probeUri(uri)
@@ -74,9 +90,40 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val pickCutVideoLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        tvStatus.text = "Cut video scan ho rahi hai..."
+        lifecycleScope.launch {
+            val item = withContext(Dispatchers.IO) {
+                try {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: Exception) {
+                }
+                probeUri(uri)
+            }
+            if (item != null) {
+                selectedCutVideo = item
+                tvCutInfo.text =
+                    "${item.name}\nTotal Time: ${FormatUtils.formatHms(item.durationSec)} (${FormatUtils.formatDuration(item.durationSec)})\nResolution: ${item.resolution}  •  Size: ${FormatUtils.formatSize(item.sizeBytes)}"
+                etStartTime.setText("00:00:00")
+                val defaultEnd = item.durationSec.coerceAtMost(5 * 3600.0)
+                etEndTime.setText(FormatUtils.formatHms(defaultEnd))
+                tvStatus.text = "Video ready hai! Start aur End time daal kar Cut & Save dabao."
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        btnStoragePerm = findViewById(R.id.btnStoragePerm)
+        btnTabMerge = findViewById(R.id.btnTabMerge)
+        btnTabCut = findViewById(R.id.btnTabCut)
+        sectionMerge = findViewById(R.id.sectionMerge)
+        sectionCut = findViewById(R.id.sectionCut)
 
         tvStats = findViewById(R.id.tvStats)
         tvStatus = findViewById(R.id.tvStatus)
@@ -84,8 +131,33 @@ class MainActivity : AppCompatActivity() {
         spMode = findViewById(R.id.spMode)
         spResolution = findViewById(R.id.spResolution)
         btnMerge = findViewById(R.id.btnMerge)
+
+        tvCutInfo = findViewById(R.id.tvCutInfo)
+        etStartTime = findViewById(R.id.etStartTime)
+        etEndTime = findViewById(R.id.etEndTime)
+        etCutOutputName = findViewById(R.id.etCutOutputName)
+        spCutMode = findViewById(R.id.spCutMode)
+        btnStartCut = findViewById(R.id.btnStartCut)
+
         btnCancel = findViewById(R.id.btnCancel)
         progressBar = findViewById(R.id.progressBar)
+
+        btnStoragePerm.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try {
+                    val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                }
+            }
+        }
+
+        btnTabMerge.setOnClickListener { switchTab(showMerge = true) }
+        btnTabCut.setOnClickListener { switchTab(showMerge = false) }
+        switchTab(showMerge = true)
 
         val rvQueue = findViewById<RecyclerView>(R.id.rvQueue)
         adapter = QueueAdapter(
@@ -114,23 +186,26 @@ class MainActivity : AppCompatActivity() {
             android.R.layout.simple_spinner_dropdown_item,
             arrayOf("Match 1st Video", "1080p (16:9)", "720p (16:9)", "1080p Shorts (9:16)", "720p Shorts (9:16)")
         )
+        spCutMode.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            arrayOf("Fast Cut (Instant, 0% Quality Loss)", "Safe Cut (Re-encode, Exact Frame)")
+        )
 
         findViewById<Button>(R.id.btnAddVideos).setOnClickListener {
-            pickVideosLauncher.launch(
-                arrayOf(
-                    "video/*",
-                    "application/octet-stream"
-                )
-            )
+            pickVideosLauncher.launch(arrayOf("video/*", "application/octet-stream"))
         }
-
         findViewById<Button>(R.id.btnClearAll).setOnClickListener {
             queue.clear()
             adapter.notifyDataSetChanged()
             updateStats()
         }
+        findViewById<Button>(R.id.btnPickCutVideo).setOnClickListener {
+            pickCutVideoLauncher.launch(arrayOf("video/*", "application/octet-stream"))
+        }
 
         btnMerge.setOnClickListener { startMergeService() }
+        btnStartCut.setOnClickListener { startCutService() }
         btnCancel.setOnClickListener {
             val stopIntent = Intent(this, MergeService::class.java).apply {
                 action = MergeService.ACTION_CANCEL
@@ -142,13 +217,24 @@ class MainActivity : AppCompatActivity() {
         observeMergeStatus()
     }
 
+    private fun switchTab(showMerge: Boolean) {
+        sectionMerge.visibility = if (showMerge) View.VISIBLE else View.GONE
+        sectionCut.visibility = if (showMerge) View.GONE else View.VISIBLE
+        btnTabMerge.setBackgroundColor(if (showMerge) Color.parseColor("#38BDF8") else Color.parseColor("#1E293B"))
+        btnTabMerge.setTextColor(if (showMerge) Color.parseColor("#0F172A") else Color.parseColor("#CBD5E1"))
+        btnTabCut.setBackgroundColor(if (!showMerge) Color.parseColor("#38BDF8") else Color.parseColor("#1E293B"))
+        btnTabCut.setTextColor(if (!showMerge) Color.parseColor("#0F172A") else Color.parseColor("#CBD5E1"))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val needsPerm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()
+        btnStoragePerm.visibility = if (needsPerm) View.VISIBLE else View.GONE
+    }
+
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
@@ -158,6 +244,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             MergeState.status.collect { st ->
                 btnMerge.isEnabled = !st.running
+                btnStartCut.isEnabled = !st.running
                 btnCancel.visibility = if (st.running) View.VISIBLE else View.GONE
                 progressBar.visibility = if (st.running || st.isDone) View.VISIBLE else View.GONE
                 progressBar.progress = st.progress
@@ -181,6 +268,29 @@ class MainActivity : AppCompatActivity() {
         ContextCompat.startForegroundService(this, intent)
     }
 
+    private fun startCutService() {
+        val item = selectedCutVideo
+        if (item == null) {
+            Toast.makeText(this, "Pehle cut karne ke liye video select karo!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val startSec = FormatUtils.parseHmsToSeconds(etStartTime.text.toString())
+        val endSec = FormatUtils.parseHmsToSeconds(etEndTime.text.toString())
+        if (startSec == null || endSec == null || endSec <= startSec) {
+            Toast.makeText(this, "Time sahi format me daalo (HH:MM:SS), End > Start!", Toast.LENGTH_LONG).show()
+            return
+        }
+        MergeState.pendingCutItem = item
+        val intent = Intent(this, MergeService::class.java).apply {
+            action = MergeService.ACTION_CUT
+            putExtra(MergeService.EXTRA_OUTPUT_NAME, etCutOutputName.text.toString())
+            putExtra(MergeService.EXTRA_START_SEC, startSec)
+            putExtra(MergeService.EXTRA_END_SEC, endSec)
+            putExtra(MergeService.EXTRA_CUT_FAST, spCutMode.selectedItemPosition == 0)
+        }
+        ContextCompat.startForegroundService(this, intent)
+    }
+
     private fun updateStats() {
         val totalDur = queue.sumOf { it.durationSec }
         val totalSize = queue.sumOf { it.sizeBytes }
@@ -200,8 +310,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val safPath = FFmpegKitConfig.getSafParameterForRead(this, uri)
-        val infoSession = FFprobeKit.getMediaInformation(safPath)
+        val realPath = PathResolver.resolveRealPath(this, uri)
+        val probeTarget = if (realPath != null && File(realPath).canRead()) {
+            realPath
+        } else {
+            FFmpegKitConfig.getSafParameterForRead(this, uri)
+        }
+
+        val infoSession = FFprobeKit.getMediaInformation(probeTarget)
         val info = infoSession.mediaInformation
 
         val duration = info?.duration?.toDoubleOrNull() ?: 0.0
@@ -230,6 +346,7 @@ class MainActivity : AppCompatActivity() {
 
         return VideoItem(
             uriString = uri.toString(),
+            realPath = realPath,
             name = name,
             sizeBytes = size,
             durationSec = duration,

@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class MergeStatus(
     val running: Boolean = false,
     val progress: Int = 0,
-    val message: String = "Ready — Videos add karke Merge dabao",
+    val message: String = "Ready — Merge ya Cut tab choose karo",
     val isDone: Boolean = false,
     val isError: Boolean = false
 )
@@ -15,9 +15,11 @@ object MergeState {
     private val _status = MutableStateFlow(MergeStatus())
     val status: StateFlow<MergeStatus> = _status
 
-    // Holds queued items for the active MergeService job
     @Volatile
     var pendingItems: List<VideoItem> = emptyList()
+
+    @Volatile
+    var pendingCutItem: VideoItem? = null
 
     fun update(newStatus: MergeStatus) {
         _status.value = newStatus

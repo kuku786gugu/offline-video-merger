@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -27,10 +28,14 @@ class MergeService : Service() {
         const val CHANNEL_ID = "offline_video_merger_channel"
         const val NOTIF_ID = 1001
         const val ACTION_START = "ACTION_START"
+        const val ACTION_CUT = "ACTION_CUT"
         const val ACTION_CANCEL = "ACTION_CANCEL"
         const val EXTRA_OUTPUT_NAME = "EXTRA_OUTPUT_NAME"
         const val EXTRA_MODE = "EXTRA_MODE"
         const val EXTRA_RESOLUTION = "EXTRA_RESOLUTION"
+        const val EXTRA_START_SEC = "EXTRA_START_SEC"
+        const val EXTRA_END_SEC = "EXTRA_END_SEC"
+        const val EXTRA_CUT_FAST = "EXTRA_CUT_FAST"
     }
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -54,7 +59,7 @@ class MergeService : Service() {
                     MergeStatus(
                         running = false,
                         progress = 0,
-                        message = "Merge cancel kar diya gaya."
+                        message = "Process cancel kar diya gaya."
                     )
                 )
                 stopSelf()
@@ -76,6 +81,24 @@ class MergeService : Service() {
                     runMerge(items, outName, mode, resolution)
                 }
             }
+
+            ACTION_CUT -> {
+                cancelled = false
+                val outName = FormatUtils.sanitizeFileName(
+                    intent.getStringExtra(EXTRA_OUTPUT_NAME) ?: "Cut_Video.mp4"
+                )
+                val startSec = intent.getDoubleExtra(EXTRA_START_SEC, 0.0)
+                val endSec = intent.getDoubleExtra(EXTRA_END_SEC, 0.0)
+                val fastCut = intent.getBooleanExtra(EXTRA_CUT_FAST, true)
+                val item = MergeState.pendingCutItem
+
+                startForeground(NOTIF_ID, buildNotification("Video cut ho rahi hai...", 0))
+                acquireWakeLock()
+
+                executor.execute {
+                    runCut(item, outName, startSec, endSec, fastCut)
+                }
+            }
         }
         return START_NOT_STICKY
     }
@@ -83,7 +106,7 @@ class MergeService : Service() {
     private fun acquireWakeLock() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OfflineVideoMerger::WakeLock")
-        wakeLock?.acquire(12 * 60 * 60 * 1000L) // Up to 12 hours
+        wakeLock?.acquire(12 * 60 * 60 * 1000L)
     }
 
     private fun releaseWakeLock() {
@@ -119,33 +142,68 @@ class MergeService : Service() {
         }
     }
 
-    private fun createOutputDestination(fileName: String): Pair<Uri?, String> {
+    private fun hasAllFilesAccess(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            true
+        }
+    }
+
+    private fun uniqueFile(dir: File, fileName: String): File {
+        dir.mkdirs()
+        val dot = fileName.lastIndexOf('.')
+        val base = if (dot > 0) fileName.substring(0, dot) else fileName
+        val ext = if (dot > 0) fileName.substring(dot) else ".mp4"
+        var candidate = File(dir, fileName)
+        var counter = 1
+        while (candidate.exists()) {
+            candidate = File(dir, "${base}_${counter}$ext")
+            counter++
+        }
+        return candidate
+    }
+
+    private fun createOutputDestination(fileName: String): Triple<Uri?, File?, String> {
+        if (hasAllFilesAccess()) {
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                "MergedVideos"
+            )
+            val outFile = uniqueFile(dir, fileName)
+            return Triple(null, outFile, outFile.absolutePath)
+        }
+
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(
-                    MediaStore.Video.Media.RELATIVE_PATH,
-                    Environment.DIRECTORY_MOVIES + "/MergedVideos"
-                )
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/MergedVideos")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("Output file create nahi ho payi.")
             val safOut = FFmpegKitConfig.getSafParameterForWrite(this, uri)
-            uri to safOut
+            Triple(uri, null, safOut)
         } else {
             val dir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
                 "MergedVideos"
             )
-            dir.mkdirs()
-            val outFile = File(dir, fileName)
-            null to outFile.absolutePath
+            val outFile = uniqueFile(dir, fileName)
+            Triple(null, outFile, outFile.absolutePath)
         }
     }
 
-    private fun finalizeOutput(uri: Uri?, failed: Boolean) {
+    private fun finalizeOutput(uri: Uri?, file: File?, failed: Boolean) {
+        if (file != null) {
+            if (failed) {
+                file.delete()
+            } else {
+                MediaScannerConnection.scanFile(this, arrayOf(file.absolutePath), arrayOf("video/mp4"), null)
+            }
+            return
+        }
         if (uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             if (failed) {
                 contentResolver.delete(uri, null, null)
@@ -158,6 +216,164 @@ class MergeService : Service() {
         }
     }
 
+    private fun resolveInput(item: VideoItem): String {
+        val rp = item.realPath ?: PathResolver.resolveRealPath(this, item.uri)
+        return if (rp != null && File(rp).canRead()) {
+            rp
+        } else {
+            FFmpegKitConfig.getSafParameterForRead(this, item.uri)
+        }
+    }
+
+    private fun executeFfmpeg(
+        args: List<String>,
+        modeLabel: String,
+        totalDurationMs: Long,
+        outName: String,
+        outUri: Uri?,
+        outFile: File?,
+        listFile: File?,
+        hintOnFail: String
+    ) {
+        val startTimeMs = System.currentTimeMillis()
+        MergeState.update(
+            MergeStatus(
+                running = true,
+                progress = 0,
+                message = "Start ho gaya ($modeLabel)..."
+            )
+        )
+
+        val session = FFmpegKit.executeWithArgumentsAsync(
+            args.toTypedArray(),
+            { completedSession ->
+                val rc = completedSession.returnCode
+                listFile?.delete()
+                releaseWakeLock()
+
+                if (cancelled || ReturnCode.isCancel(rc)) {
+                    finalizeOutput(outUri, outFile, failed = true)
+                    MergeState.update(
+                        MergeStatus(
+                            running = false,
+                            progress = 0,
+                            message = "Process cancel kar diya gaya."
+                        )
+                    )
+                } else if (ReturnCode.isSuccess(rc)) {
+                    finalizeOutput(outUri, outFile, failed = false)
+                    val secs = (System.currentTimeMillis() - startTimeMs) / 1000
+                    val savedName = outFile?.name ?: outName
+                    MergeState.update(
+                        MergeStatus(
+                            running = false,
+                            progress = 100,
+                            isDone = true,
+                            message = "Complete! Movies/MergedVideos/$savedName me save ho gaya (${secs}s)."
+                        )
+                    )
+                } else {
+                    finalizeOutput(outUri, outFile, failed = true)
+                    val errTail = completedSession.allLogsAsString?.trim()?.lines()?.takeLast(2)?.joinToString(" | ") ?: rc.toString()
+                    MergeState.update(
+                        MergeStatus(
+                            running = false,
+                            progress = 0,
+                            isError = true,
+                            message = "Fail ho gaya$hintOnFail. Log: $errTail"
+                        )
+                    )
+                }
+                stopSelf()
+            },
+            { /* log callback */ },
+            { stats ->
+                val curMs = stats.time.toLong().coerceAtLeast(0L)
+                val pct = if (totalDurationMs > 0) {
+                    ((curMs * 100) / totalDurationMs).toInt().coerceIn(0, 99)
+                } else {
+                    0
+                }
+                val msg =
+                    "$modeLabel: $pct% • ${FormatUtils.formatDuration(curMs / 1000.0)} / ${FormatUtils.formatDuration(totalDurationMs / 1000.0)}"
+                MergeState.update(MergeStatus(running = true, progress = pct, message = msg))
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.notify(NOTIF_ID, buildNotification(msg, pct))
+            }
+        )
+        session.sessionId
+    }
+
+    private fun runCut(item: VideoItem?, outName: String, startSec: Double, endSec: Double, fastCut: Boolean) {
+        if (item == null) {
+            MergeState.update(MergeStatus(running = false, isError = true, message = "Pehle cut karne ke liye video select karo."))
+            stopSelf()
+            return
+        }
+        val durationSec = endSec - startSec
+        if (durationSec <= 0.0) {
+            MergeState.update(MergeStatus(running = false, isError = true, message = "End Time, Start Time se zyada hona chahiye!"))
+            stopSelf()
+            return
+        }
+
+        var outUri: Uri? = null
+        var outFile: File? = null
+        try {
+            val (createdUri, createdFile, outTarget) = createOutputDestination(outName)
+            outUri = createdUri
+            outFile = createdFile
+
+            val inputPath = resolveInput(item)
+            val startStr = String.format(Locale.US, "%.3f", startSec)
+            val durStr = String.format(Locale.US, "%.3f", durationSec)
+
+            val args = if (fastCut) {
+                listOf(
+                    "-y",
+                    "-ss", startStr,
+                    "-i", inputPath,
+                    "-t", durStr,
+                    "-c", "copy",
+                    "-avoid_negative_ts", "make_zero",
+                    "-f", "mp4",
+                    outTarget
+                )
+            } else {
+                listOf(
+                    "-y",
+                    "-ss", startStr,
+                    "-i", inputPath,
+                    "-t", durStr,
+                    "-c:v", "mpeg4",
+                    "-q:v", "4",
+                    "-threads", "0",
+                    "-c:a", "aac",
+                    "-b:a", "192k",
+                    "-f", "mp4",
+                    outTarget
+                )
+            }
+
+            val label = if (fastCut) "Fast Cut (0% Quality Loss)" else "Safe Cut (Re-encode)"
+            executeFfmpeg(
+                args = args,
+                modeLabel = label,
+                totalDurationMs = (durationSec * 1000.0).toLong(),
+                outName = outName,
+                outUri = outUri,
+                outFile = outFile,
+                listFile = null,
+                hintOnFail = if (fastCut) " (Safe Cut try karein)" else ""
+            )
+        } catch (e: Exception) {
+            finalizeOutput(outUri, outFile, failed = true)
+            releaseWakeLock()
+            MergeState.update(MergeStatus(running = false, isError = true, message = "Error: ${e.message}"))
+            stopSelf()
+        }
+    }
+
     private fun runMerge(items: List<VideoItem>, outName: String, mode: String, resolution: String) {
         if (items.isEmpty()) {
             MergeState.update(MergeStatus(running = false, isError = true, message = "Kam se kam 1 video add karo."))
@@ -165,9 +381,9 @@ class MergeService : Service() {
             return
         }
 
-        val startTimeMs = System.currentTimeMillis()
         val totalDurationMs = (items.sumOf { it.durationSec.coerceAtLeast(0.0) } * 1000.0).toLong()
         var outUri: Uri? = null
+        var outFile: File? = null
         var listFile: File? = null
 
         try {
@@ -177,21 +393,19 @@ class MergeService : Service() {
                 else -> canFastCopy(items)
             }
 
-            val (createdUri, outTarget) = createOutputDestination(outName)
+            val (createdUri, createdFile, outTarget) = createOutputDestination(outName)
             outUri = createdUri
+            outFile = createdFile
 
-            val safInputs = items.map {
-                FFmpegKitConfig.getSafParameterForRead(this, it.uri)
-            }
-
+            val inputs = items.map { resolveInput(it) }
             val args = mutableListOf<String>()
             val modeLabel: String
 
             if (chosenFast) {
-                modeLabel = "Fast Mode (No Quality Loss)"
+                modeLabel = "Fast Copy (0% Quality Loss)"
                 listFile = File(cacheDir, "concat_${System.currentTimeMillis()}.txt")
                 listFile.writeText(
-                    safInputs.joinToString("\n") { path ->
+                    inputs.joinToString("\n") { path ->
                         "file '${path.replace("'", "'\\''")}'"
                     }
                 )
@@ -211,7 +425,8 @@ class MergeService : Service() {
                 val (tw, th) = resolveTargetRes(resolution, items[0])
                 modeLabel = "Universal Mode (${tw}x${th})"
                 args.add("-y")
-                for (inp in safInputs) {
+                args.addAll(listOf("-threads", "0"))
+                for (inp in inputs) {
                     args.add("-i")
                     args.add(inp)
                 }
@@ -221,7 +436,7 @@ class MergeService : Service() {
 
                 items.forEachIndexed { idx, item ->
                     filterParts.add(
-                        "[$idx:v]scale=$tw:$th:force_original_aspect_ratio=decrease," +
+                        "[$idx:v]scale=$tw:$th:flags=fast_bilinear:force_original_aspect_ratio=decrease," +
                             "pad=$tw:$th:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p[v$idx]"
                     )
                     if (item.hasAudio) {
@@ -244,7 +459,8 @@ class MergeService : Service() {
                         "-map", "[outv]",
                         "-map", "[outa]",
                         "-c:v", "mpeg4",
-                        "-q:v", "3",
+                        "-q:v", "4",
+                        "-threads", "0",
                         "-c:a", "aac",
                         "-b:a", "192k",
                         "-f", "mp4",
@@ -253,84 +469,21 @@ class MergeService : Service() {
                 )
             }
 
-            MergeState.update(
-                MergeStatus(
-                    running = true,
-                    progress = 0,
-                    message = "Start ho gaya ($modeLabel)..."
-                )
+            executeFfmpeg(
+                args = args,
+                modeLabel = modeLabel,
+                totalDurationMs = totalDurationMs,
+                outName = outName,
+                outUri = outUri,
+                outFile = outFile,
+                listFile = listFile,
+                hintOnFail = if (chosenFast) " (Universal Mode try karein)" else ""
             )
-
-            val session = FFmpegKit.executeWithArgumentsAsync(
-                args.toTypedArray(),
-                { completedSession ->
-                    val rc = completedSession.returnCode
-                    listFile?.delete()
-                    releaseWakeLock()
-
-                    if (cancelled || ReturnCode.isCancel(rc)) {
-                        finalizeOutput(outUri, failed = true)
-                        MergeState.update(
-                            MergeStatus(
-                                running = false,
-                                progress = 0,
-                                message = "Merge cancel kar diya gaya."
-                            )
-                        )
-                    } else if (ReturnCode.isSuccess(rc)) {
-                        finalizeOutput(outUri, failed = false)
-                        val secs = (System.currentTimeMillis() - startTimeMs) / 1000
-                        MergeState.update(
-                            MergeStatus(
-                                running = false,
-                                progress = 100,
-                                isDone = true,
-                                message = "Complete! Movies/MergedVideos/$outName me save ho gaya (${secs}s)."
-                            )
-                        )
-                    } else {
-                        finalizeOutput(outUri, failed = true)
-                        val hint = if (chosenFast) " (Universal Mode try karein)" else ""
-                        MergeState.update(
-                            MergeStatus(
-                                running = false,
-                                progress = 0,
-                                isError = true,
-                                message = "Merge fail ho gaya$hint. Log: ${completedSession.allLogsAsString?.trim()?.lines()?.takeLast(2)?.joinToString(" | ") ?: rc}"
-                            )
-                        )
-                    }
-                    stopSelf()
-                },
-                { /* log callback */ },
-                { stats ->
-                    val curMs = stats.time.toLong().coerceAtLeast(0L)
-                    val pct = if (totalDurationMs > 0) {
-                        ((curMs * 100) / totalDurationMs).toInt().coerceIn(0, 99)
-                    } else {
-                        0
-                    }
-                    val msg =
-                        "Merging ($modeLabel): $pct% • ${FormatUtils.formatDuration(curMs / 1000.0)} / ${FormatUtils.formatDuration(totalDurationMs / 1000.0)}"
-                    MergeState.update(MergeStatus(running = true, progress = pct, message = msg))
-                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                    nm.notify(NOTIF_ID, buildNotification(msg, pct))
-                }
-            )
-            // Keep reference alive implicitly in FFmpegKit
-            session.sessionId
         } catch (e: Exception) {
             listFile?.delete()
-            finalizeOutput(outUri, failed = true)
+            finalizeOutput(outUri, outFile, failed = true)
             releaseWakeLock()
-            MergeState.update(
-                MergeStatus(
-                    running = false,
-                    progress = 0,
-                    isError = true,
-                    message = "Error: ${e.message}"
-                )
-            )
+            MergeState.update(MergeStatus(running = false, isError = true, message = "Error: ${e.message}"))
             stopSelf()
         }
     }
@@ -339,7 +492,7 @@ class MergeService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                "Video Merge Progress",
+                "Video Processing Progress",
                 NotificationManager.IMPORTANCE_LOW
             )
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -349,7 +502,7 @@ class MergeService : Service() {
 
     private fun buildNotification(text: String, progress: Int): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Offline Video Merger")
+            .setContentTitle("Offline Video Studio")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOnlyAlertOnce(true)

@@ -11,8 +11,8 @@ android {
         applicationId = "com.offline.videomerger"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "3.0"
     }
 
     buildTypes {
@@ -45,6 +45,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
-    // Active Maven Central FFmpegKit Full (supports MP4, MKV, MOV, WEBM, AVI, FLV, 3GP, TS, etc.)
     implementation("com.mrljdx:ffmpeg-kit-full:6.1.2")
 }
