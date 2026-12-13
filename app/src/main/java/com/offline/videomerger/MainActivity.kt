@@ -121,8 +121,7 @@ class MainActivity : AppCompatActivity() {
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
                 val f = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "merger_crash.txt")
-                f.writeText("Crash: ${throwable}
-${throwable.stackTraceToString()}")
+                f.writeText("Crash: " + throwable.stackTraceToString())
             } catch (_: Exception) {
             }
             prevHandler?.uncaughtException(thread, throwable)
