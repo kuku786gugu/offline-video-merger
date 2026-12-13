@@ -25,7 +25,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="v7 • OFFLINE"
+            android:text="v8 • OFFLINE"
             android:textColor="#86EFAC"
             android:textSize="11sp"
             android:textStyle="bold"
@@ -101,7 +101,7 @@
             android:paddingHorizontal="2dp" />
     </LinearLayout>
 
-    <!-- BUILT-IN INLINE VIDEO PLAYER (Plays right inside the same screen!) -->
+    <!-- BUILT-IN TEXTUREVIEW INLINE VIDEO PLAYER (100% visible on Samsung One UI!) -->
     <LinearLayout
         android:id="@+id/inlinePlayerCard"
         android:layout_width="match_parent"
@@ -153,11 +153,11 @@
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="175dp"
+            android:layout_height="185dp"
             android:background="#000000">
 
-            <VideoView
-                android:id="@+id/inlineVideoView"
+            <TextureView
+                android:id="@+id/inlineTextureView"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:layout_gravity="center" />
@@ -723,7 +723,7 @@
                 android:id="@+id/tvRmInfo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Red Box ko drag karke Gemini / Watermark logo ke upar rakho — auto clean blend kar dega."
+                android:text="Red Box ko sirf watermark/logo ke upar fit karo — Photo me pehle Preview dekho, pasand aaye tabhi Save karo."
                 android:textColor="#94A3B8"
                 android:textSize="12sp"
                 android:layout_marginBottom="6dp" />
@@ -739,7 +739,7 @@
                 android:id="@+id/tvRmWidthLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Box Width: 14%"
+                android:text="Box Width: 10%"
                 android:textColor="#CBD5E1"
                 android:textSize="12sp" />
 
@@ -748,14 +748,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:max="46"
-                android:progress="10"
+                android:progress="6"
                 android:layout_marginBottom="4dp" />
 
             <TextView
                 android:id="@+id/tvRmHeightLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Box Height: 12%"
+                android:text="Box Height: 10%"
                 android:textColor="#CBD5E1"
                 android:textSize="12sp" />
 
@@ -764,18 +764,38 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:max="36"
-                android:progress="8"
-                android:layout_marginBottom="4dp" />
+                android:progress="6"
+                android:layout_marginBottom="6dp" />
 
-            <CheckBox
-                android:id="@+id/cbAutoDetectLogo"
+            <!-- Photo Preview + Undo buttons (Shown when Photo is selected; NO auto-save!) -->
+            <LinearLayout
+                android:id="@+id/rowPhotoRmActions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="Smart Auto-Detect Logo inside Box (Best for Gemini / Corner Logos)"
-                android:textColor="#CBD5E1"
-                android:textSize="12sp"
-                android:layout_marginBottom="6dp" />
+                android:orientation="horizontal"
+                android:layout_marginBottom="8dp"
+                android:visibility="gone">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPreviewRmPhoto"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:text="Preview Remove"
+                    android:textAllCaps="false"
+                    android:backgroundTint="#0EA5E9"
+                    android:textColor="#0F172A"
+                    android:layout_marginEnd="6dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnUndoRmPhoto"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:text="Undo"
+                    android:textAllCaps="false"
+                    android:backgroundTint="#F59E0B"
+                    android:textColor="#0F172A" />
+            </LinearLayout>
 
             <EditText
                 android:id="@+id/etRmOutputName"
@@ -794,7 +814,7 @@
                 android:id="@+id/btnStartRemoveLogo"
                 android:layout_width="match_parent"
                 android:layout_height="50dp"
-                android:text="Remove Logo &amp; Save Clean"
+                android:text="Save Clean Video / Photo"
                 android:textAllCaps="false"
                 android:textStyle="bold"
                 android:backgroundTint="#22C55E"

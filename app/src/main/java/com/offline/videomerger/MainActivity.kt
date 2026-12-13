@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.Rect
 import android.media.MediaMetadataRetriever
 import android.media.MediaScannerConnection
 import android.net.Uri
@@ -21,6 +20,7 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.TextureView
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -32,7 +32,6 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.VideoView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -55,8 +54,8 @@ class MainActivity : AppCompatActivity() {
     private var selectedCutVideo: VideoItem? = null
     private var selectedOverlayVideo: VideoItem? = null
     private var selectedRmVideo: VideoItem? = null
-    private var selectedRmVideoFrame: Bitmap? = null
-    private var selectedRmPhoto: Bitmap? = null
+    private var originalRmPhoto: Bitmap? = null
+    private var currentRmPhoto: Bitmap? = null
 
     private var lastSavedUri: Uri? = null
     private var lastSavedPath: String? = null
@@ -68,22 +67,20 @@ class MainActivity : AppCompatActivity() {
 
     private var activeTab = 0
     private var userSeekingPlayer = false
+    private lateinit var inlinePlayer: InlineVideoPlayer
     private val playerHandler = Handler(Looper.getMainLooper())
     private val playerTick = object : Runnable {
         override fun run() {
             if (inlinePlayerCard.visibility == View.VISIBLE) {
-                try {
-                    val dur = inlineVideoView.duration
-                    val pos = inlineVideoView.currentPosition
-                    if (dur > 0) {
-                        if (!userSeekingPlayer) {
-                            seekPlayer.progress = ((pos.toLong() * 1000L) / dur).toInt().coerceIn(0, 1000)
-                        }
-                        tvPlayerTime.text = "${FormatUtils.formatHms(pos / 1000.0)} / ${FormatUtils.formatHms(dur / 1000.0)}"
+                val dur = inlinePlayer.durationMs()
+                val pos = inlinePlayer.currentPosMs()
+                if (dur > 0) {
+                    if (!userSeekingPlayer) {
+                        seekPlayer.progress = ((pos.toLong() * 1000L) / dur).toInt().coerceIn(0, 1000)
                     }
-                    btnPlayerToggle.text = if (inlineVideoView.isPlaying) "⏸" else "▶"
-                } catch (_: Exception) {
+                    tvPlayerTime.text = "${FormatUtils.formatHms(pos / 1000.0)} / ${FormatUtils.formatHms(dur / 1000.0)}"
                 }
+                btnPlayerToggle.text = if (inlinePlayer.isPlaying()) "⏸" else "▶"
                 playerHandler.postDelayed(this, 300L)
             }
         }
@@ -104,7 +101,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvPlayerTitle: TextView
     private lateinit var tvPlayerTime: TextView
     private lateinit var btnClosePlayer: Button
-    private lateinit var inlineVideoView: VideoView
+    private lateinit var inlineTextureView: TextureView
     private lateinit var btnPlayerToggle: Button
     private lateinit var seekPlayer: SeekBar
     private lateinit var btnSetCutStart: Button
@@ -154,7 +151,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var seekRmWidth: SeekBar
     private lateinit var tvRmHeightLabel: TextView
     private lateinit var seekRmHeight: SeekBar
-    private lateinit var cbAutoDetectLogo: CheckBox
+    private lateinit var rowPhotoRmActions: View
+    private lateinit var btnPreviewRmPhoto: Button
+    private lateinit var btnUndoRmPhoto: Button
     private lateinit var etRmOutputName: EditText
     private lateinit var btnStartRemoveLogo: Button
 
@@ -270,7 +269,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (bmp != null) {
                 overlayPreview.setSourceLogo(bmp)
-                tvStatus.text = "Logo load ho gaya! Preview box me drag karke position set karo."
+                tvStatus.text = "Logo load ho gaya! Remove Logo BG tick karo ya drag karke set karo."
             } else {
                 Toast.makeText(this@MainActivity, "Logo image read nahi ho payi.", Toast.LENGTH_SHORT).show()
             }
@@ -293,13 +292,14 @@ class MainActivity : AppCompatActivity() {
                 probed to thumb
             }
             if (item != null) {
-                selectedRmPhoto = null
+                originalRmPhoto = null
+                currentRmPhoto = null
+                rowPhotoRmActions.visibility = View.GONE
                 selectedRmVideo = item
-                selectedRmVideoFrame = frame
                 btnPlayRmVideo.visibility = View.VISIBLE
                 logoRemoverPreview.previewBitmap = frame
-                tvRmInfo.text = "Video: ${item.name} (${item.resolution}) — Red box ko logo par drag karo."
-                tvStatus.text = "Red box logo par rakh kar Remove Logo & Save dabao."
+                tvRmInfo.text = "Video: ${item.name} (${item.resolution}) — Red box sirf logo par fit karo."
+                tvStatus.text = "Red box set karke Save Clean Video dabao."
             }
         }
     }
@@ -314,12 +314,13 @@ class MainActivity : AppCompatActivity() {
             }
             if (bmp != null) {
                 selectedRmVideo = null
-                selectedRmVideoFrame = null
-                selectedRmPhoto = bmp
+                originalRmPhoto = bmp
+                currentRmPhoto = bmp
                 btnPlayRmVideo.visibility = View.GONE
+                rowPhotoRmActions.visibility = View.VISIBLE
                 logoRemoverPreview.previewBitmap = bmp
-                tvRmInfo.text = "Photo Loaded (${bmp.width}x${bmp.height}) — Red box ko Gemini/Watermark logo par rakho."
-                tvStatus.text = "Photo ready! Remove Logo & Save dabao — Gallery me save hoga."
+                tvRmInfo.text = "Photo Loaded (${bmp.width}x${bmp.height}) — Pehle 'Preview Remove' dabao, pasand aaye tabhi 'Save' dabao."
+                tvStatus.text = "Photo ready! Auto-save OFF hai — pehle Preview Remove check karo."
             } else {
                 Toast.makeText(this@MainActivity, "Photo open nahi ho payi.", Toast.LENGTH_SHORT).show()
             }
@@ -356,43 +357,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun playInlineVideo(title: String, uri: Uri?, filePath: String?) {
-        val playUri = when {
-            filePath != null && File(filePath).canRead() -> Uri.fromFile(File(filePath))
-            uri != null -> uri
-            else -> {
-                Toast.makeText(this, "Video open nahi ho payi.", Toast.LENGTH_SHORT).show()
-                return
-            }
-        }
         tvPlayerTitle.text = title
         inlinePlayerCard.visibility = View.VISIBLE
         btnSetCutStart.visibility = if (activeTab == 1) View.VISIBLE else View.GONE
         btnSetCutEnd.visibility = if (activeTab == 1) View.VISIBLE else View.GONE
-
-        try {
-            inlineVideoView.stopPlayback()
-        } catch (_: Exception) {
-        }
-        inlineVideoView.setVideoURI(playUri)
-        inlineVideoView.setOnPreparedListener { mp ->
-            mp.isLooping = false
-            inlineVideoView.start()
-            btnPlayerToggle.text = "⏸"
-            playerHandler.removeCallbacks(playerTick)
-            playerHandler.post(playerTick)
-        }
-        inlineVideoView.setOnErrorListener { _, _, _ ->
-            Toast.makeText(this, "Is format ka inline preview support nahi hua.", Toast.LENGTH_SHORT).show()
-            true
-        }
+        inlinePlayer.play(uri, filePath)
     }
 
     private fun closeInlinePlayer() {
         playerHandler.removeCallbacks(playerTick)
-        try {
-            inlineVideoView.stopPlayback()
-        } catch (_: Exception) {
-        }
+        inlinePlayer.stop()
         inlinePlayerCard.visibility = View.GONE
     }
 
@@ -423,11 +397,24 @@ class MainActivity : AppCompatActivity() {
         tvPlayerTitle = findViewById(R.id.tvPlayerTitle)
         tvPlayerTime = findViewById(R.id.tvPlayerTime)
         btnClosePlayer = findViewById(R.id.btnClosePlayer)
-        inlineVideoView = findViewById(R.id.inlineVideoView)
+        inlineTextureView = findViewById(R.id.inlineTextureView)
         btnPlayerToggle = findViewById(R.id.btnPlayerToggle)
         seekPlayer = findViewById(R.id.seekPlayer)
         btnSetCutStart = findViewById(R.id.btnSetCutStart)
         btnSetCutEnd = findViewById(R.id.btnSetCutEnd)
+
+        inlinePlayer = InlineVideoPlayer(
+            context = this,
+            textureView = inlineTextureView,
+            onPreparedCb = {
+                btnPlayerToggle.text = "⏸"
+                playerHandler.removeCallbacks(playerTick)
+                playerHandler.post(playerTick)
+            },
+            onErrorCb = {
+                Toast.makeText(this, "Is format ka inline preview support nahi hua.", Toast.LENGTH_SHORT).show()
+            }
+        )
 
         tvStats = findViewById(R.id.tvStats)
         tvStatus = findViewById(R.id.tvStatus)
@@ -469,7 +456,9 @@ class MainActivity : AppCompatActivity() {
         seekRmWidth = findViewById(R.id.seekRmWidth)
         tvRmHeightLabel = findViewById(R.id.tvRmHeightLabel)
         seekRmHeight = findViewById(R.id.seekRmHeight)
-        cbAutoDetectLogo = findViewById(R.id.cbAutoDetectLogo)
+        rowPhotoRmActions = findViewById(R.id.rowPhotoRmActions)
+        btnPreviewRmPhoto = findViewById(R.id.btnPreviewRmPhoto)
+        btnUndoRmPhoto = findViewById(R.id.btnUndoRmPhoto)
         etRmOutputName = findViewById(R.id.etRmOutputName)
         btnStartRemoveLogo = findViewById(R.id.btnStartRemoveLogo)
 
@@ -477,24 +466,23 @@ class MainActivity : AppCompatActivity() {
         btnPlayOutput = findViewById(R.id.btnPlayOutput)
         progressBar = findViewById(R.id.progressBar)
 
-        // Inline Player Controls
         btnClosePlayer.setOnClickListener { closeInlinePlayer() }
         btnPlayerToggle.setOnClickListener {
-            if (inlineVideoView.isPlaying) {
-                inlineVideoView.pause()
+            if (inlinePlayer.isPlaying()) {
+                inlinePlayer.pause()
                 btnPlayerToggle.text = "▶"
             } else {
-                inlineVideoView.start()
+                inlinePlayer.resume()
                 btnPlayerToggle.text = "⏸"
             }
         }
         seekPlayer.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
-                    val dur = inlineVideoView.duration
+                    val dur = inlinePlayer.durationMs()
                     if (dur > 0) {
                         val targetMs = ((progress.toLong() * dur) / 1000L).toInt()
-                        inlineVideoView.seekTo(targetMs)
+                        inlinePlayer.seekTo(targetMs)
                         tvPlayerTime.text = "${FormatUtils.formatHms(targetMs / 1000.0)} / ${FormatUtils.formatHms(dur / 1000.0)}"
                     }
                 }
@@ -503,12 +491,12 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(sb: SeekBar?) { userSeekingPlayer = false }
         })
         btnSetCutStart.setOnClickListener {
-            val posSec = inlineVideoView.currentPosition / 1000.0
+            val posSec = inlinePlayer.currentPosMs() / 1000.0
             etStartTime.setText(FormatUtils.formatHms(posSec))
             Toast.makeText(this, "Start Time set: ${FormatUtils.formatHms(posSec)}", Toast.LENGTH_SHORT).show()
         }
         btnSetCutEnd.setOnClickListener {
-            val posSec = inlineVideoView.currentPosition / 1000.0
+            val posSec = inlinePlayer.currentPosMs() / 1000.0
             etEndTime.setText(FormatUtils.formatHms(posSec))
             Toast.makeText(this, "End Time set: ${FormatUtils.formatHms(posSec)}", Toast.LENGTH_SHORT).show()
         }
@@ -708,10 +696,35 @@ class MainActivity : AppCompatActivity() {
             selectedRmVideo?.let { playInlineVideo(it.name, it.uri, it.realPath) }
         }
 
+        // Preview-only photo removal (NO auto-save!)
+        btnPreviewRmPhoto.setOnClickListener {
+            val base = currentRmPhoto ?: return@setOnClickListener
+            val xF = logoRemoverPreview.boxXFrac
+            val yF = logoRemoverPreview.boxYFrac
+            val wF = logoRemoverPreview.boxWFrac
+            val hF = logoRemoverPreview.boxHFrac
+            tvStatus.text = "Preview ban raha hai (save nahi hua hai)..."
+            lifecycleScope.launch {
+                val cleaned = withContext(Dispatchers.IO) {
+                    PhotoLogoRemover.removeLogoFromBitmap(base, xF, yF, wF, hF)
+                }
+                currentRmPhoto = cleaned
+                logoRemoverPreview.previewBitmap = cleaned
+                tvStatus.text = "Preview ready! Sahi lage toh 'Save Clean Video / Photo' dabao, warna 'Undo' dabao."
+            }
+        }
+
+        btnUndoRmPhoto.setOnClickListener {
+            val orig = originalRmPhoto ?: return@setOnClickListener
+            currentRmPhoto = orig
+            logoRemoverPreview.previewBitmap = orig
+            tvStatus.text = "Original photo wapas aa gaya."
+        }
+
         btnMerge.setOnClickListener { startMergeService() }
         btnStartCut.setOnClickListener { startCutService() }
         btnStartOverlay.setOnClickListener { startOverlayService() }
-        btnStartRemoveLogo.setOnClickListener { startRemoveLogo() }
+        btnStartRemoveLogo.setOnClickListener { startRemoveLogoSave() }
 
         btnCancel.setOnClickListener {
             val stopIntent = Intent(this, MergeService::class.java).apply { action = MergeService.ACTION_CANCEL }
@@ -728,10 +741,13 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         playerHandler.removeCallbacks(playerTick)
-        try {
-            if (inlineVideoView.isPlaying) inlineVideoView.pause()
-        } catch (_: Exception) {
-        }
+        inlinePlayer.pause()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        playerHandler.removeCallbacks(playerTick)
+        inlinePlayer.stop()
     }
 
     private fun switchTab(idx: Int) {
@@ -877,27 +893,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startRemoveLogo() {
-        val photo = selectedRmPhoto
+    private fun startRemoveLogoSave() {
+        val photo = currentRmPhoto
         if (photo != null) {
-            val autoDetect = cbAutoDetectLogo.isChecked
-            val xF = logoRemoverPreview.boxXFrac
-            val yF = logoRemoverPreview.boxYFrac
-            val wF = logoRemoverPreview.boxWFrac
-            val hF = logoRemoverPreview.boxHFrac
             val outName = FormatUtils.sanitizeFileName(etRmOutputName.text.toString(), ".jpg")
-
-            tvStatus.text = "Photo se logo remove ho raha hai..."
+            tvStatus.text = "Clean Photo Gallery me save ho raha hai..."
             lifecycleScope.launch {
-                val cleaned = withContext(Dispatchers.IO) {
-                    val res = PhotoLogoRemover.removeLogoFromBitmap(photo, xF, yF, wF, hF, autoDetect)
-                    saveBitmapToGallery(res, outName)
-                    res
+                withContext(Dispatchers.IO) {
+                    saveBitmapToGallery(photo, outName)
                 }
-                selectedRmPhoto = cleaned
-                logoRemoverPreview.previewBitmap = cleaned
-                tvStatus.text = "Clean Photo Gallery (Pictures/CleanPhotos/$outName) me save ho gaya!"
-                Toast.makeText(this@MainActivity, "Logo remove & Gallery me save ho gaya!", Toast.LENGTH_LONG).show()
+                tvStatus.text = "Saved! Gallery (Pictures/CleanPhotos/$outName) me save ho gaya."
+                Toast.makeText(this@MainActivity, "Photo Gallery me save ho gaya!", Toast.LENGTH_LONG).show()
             }
             return
         }
@@ -908,33 +914,12 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        var xF = logoRemoverPreview.boxXFrac
-        var yF = logoRemoverPreview.boxYFrac
-        var wF = logoRemoverPreview.boxWFrac
-        var hF = logoRemoverPreview.boxHFrac
-
-        // Smart Auto-Detect refines box tightly around the actual logo inside the user's box
-        val frame = selectedRmVideoFrame
-        if (cbAutoDetectLogo.isChecked && frame != null) {
-            val userRect = Rect(
-                (xF * frame.width).toInt(),
-                (yF * frame.height).toInt(),
-                ((xF + wF) * frame.width).toInt(),
-                ((yF + hF) * frame.height).toInt()
-            )
-            val refined = PhotoLogoRemover.refineLogoRect(frame, userRect)
-            xF = refined.left.toFloat() / frame.width.coerceAtLeast(1)
-            yF = refined.top.toFloat() / frame.height.coerceAtLeast(1)
-            wF = refined.width().toFloat() / frame.width.coerceAtLeast(1)
-            hF = refined.height().toFloat() / frame.height.coerceAtLeast(1)
-        }
-
         MergeState.pendingRemoveLogo = RemoveLogoConfig(
             videoItem = video,
-            xFrac = xF,
-            yFrac = yF,
-            wFrac = wF,
-            hFrac = hF
+            xFrac = logoRemoverPreview.boxXFrac,
+            yFrac = logoRemoverPreview.boxYFrac,
+            wFrac = logoRemoverPreview.boxWFrac,
+            hFrac = logoRemoverPreview.boxHFrac
         )
         val intent = Intent(this, MergeService::class.java).apply {
             action = MergeService.ACTION_REMOVE_LOGO

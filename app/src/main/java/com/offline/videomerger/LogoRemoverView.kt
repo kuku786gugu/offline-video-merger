@@ -22,16 +22,15 @@ class LogoRemoverView @JvmOverloads constructor(
             invalidate()
         }
 
-    // Normalized relative to the actual drawn image rect (0f..1f)
-    var boxXFrac: Float = 0.80f
-    var boxYFrac: Float = 0.82f
-    var boxWFrac: Float = 0.14f
+    var boxXFrac: Float = 0.84f
+    var boxYFrac: Float = 0.84f
+    var boxWFrac: Float = 0.10f
         set(value) {
             field = value.coerceIn(0.04f, 0.50f)
             boxXFrac = boxXFrac.coerceIn(0f, (1f - field).coerceAtLeast(0f))
             invalidate()
         }
-    var boxHFrac: Float = 0.12f
+    var boxHFrac: Float = 0.10f
         set(value) {
             field = value.coerceIn(0.04f, 0.40f)
             boxYFrac = boxYFrac.coerceIn(0f, (1f - field).coerceAtLeast(0f))
@@ -55,7 +54,7 @@ class LogoRemoverView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
     }
     private val boxFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(65, 239, 68, 68)
+        color = Color.argb(60, 239, 68, 68)
         style = Paint.Style.FILL
     }
     private val boxStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -111,7 +110,6 @@ class LogoRemoverView @JvmOverloads constructor(
                 dragging = true
                 lastX = event.x
                 lastY = event.y
-                // If user tapped outside the box, jump box center directly to finger!
                 if (!boxRect.contains(event.x, event.y) && imgRect.contains(event.x, event.y)) {
                     val nx = ((event.x - imgRect.left) / iw) - (boxWFrac / 2f)
                     val ny = ((event.y - imgRect.top) / ih) - (boxHFrac / 2f)

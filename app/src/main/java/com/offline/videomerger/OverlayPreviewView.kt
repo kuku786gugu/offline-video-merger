@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import java.io.File
 import java.nio.ByteBuffer
+import kotlin.math.abs
 
 class OverlayPreviewView @JvmOverloads constructor(
     context: Context,
@@ -91,36 +92,113 @@ class OverlayPreviewView @JvmOverloads constructor(
             invalidate()
             return
         }
-        logoBitmap = if (removeLogoBg) stripSolidBackground(srcBmp) else srcBmp
+        logoBitmap = if (removeLogoBg) stripOuterBackground(srcBmp) else srcBmp
         invalidate()
     }
 
-    private fun stripSolidBackground(src: Bitmap): Bitmap {
-        val w = src.width
-        val h = src.height
-        val out = src.copy(Bitmap.Config.ARGB_8888, true)
+    /**
+     * 4-Corner Edge BFS Flood-Fill Background Remover with out.setHasAlpha(true)!
+     * Removes solid/near-solid outer background (black, white, or colored) cleanly
+     * while preserving dark hair / eyes / details inside the character or logo!
+     */
+    private fun stripOuterBackground(src: Bitmap): Bitmap {
+        // Scale down very large logos (>1024px) for fast crisp processing
+        val workSrc = if (src.width > 1024 || src.height > 1024) {
+            val scale = 1024f / maxOf(src.width, src.height).toFloat()
+            Bitmap.createScaledBitmap(
+                src,
+                (src.width * scale).toInt().coerceAtLeast(1),
+                (src.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+        } else {
+            src
+        }
+
+        val w = workSrc.width
+        val h = workSrc.height
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.setHasAlpha(true)
+
         val pixels = IntArray(w * h)
-        out.getPixels(pixels, 0, w, 0, 0, w, h)
-        val bg = pixels[0]
-        val bgR = Color.red(bg)
-        val bgG = Color.green(bg)
-        val bgB = Color.blue(bg)
-        val tol = 48
-        for (i in pixels.indices) {
-            val c = pixels[i]
-            val a = Color.alpha(c)
-            if (a == 0) continue
-            val dr = kotlin.math.abs(Color.red(c) - bgR)
-            val dg = kotlin.math.abs(Color.green(c) - bgG)
-            val db = kotlin.math.abs(Color.blue(c) - bgB)
-            val dist = (dr + dg + db) / 3
-            if (dist < tol) {
-                pixels[i] = Color.argb(0, Color.red(c), Color.green(c), Color.blue(c))
-            } else if (dist < tol + 24) {
-                val newA = ((dist - tol) * a) / 24
-                pixels[i] = Color.argb(newA.coerceIn(0, 255), Color.red(c), Color.green(c), Color.blue(c))
+        workSrc.getPixels(pixels, 0, w, 0, 0, w, h)
+        if (workSrc !== src) workSrc.recycle()
+
+        // Sample average color of the 4 corners
+        val c1 = pixels[0]
+        val c2 = pixels[w - 1]
+        val c3 = pixels[(h - 1) * w]
+        val c4 = pixels[h * w - 1]
+        val bgR = (Color.red(c1) + Color.red(c2) + Color.red(c3) + Color.red(c4)) / 4
+        val bgG = (Color.green(c1) + Color.green(c2) + Color.green(c3) + Color.green(c4)) / 4
+        val bgB = (Color.blue(c1) + Color.blue(c2) + Color.blue(c3) + Color.blue(c4)) / 4
+
+        val visited = BooleanArray(w * h)
+        val isBg = BooleanArray(w * h)
+        val queue = IntArray(w * h)
+        var head = 0
+        var tail = 0
+        val tol = 58
+
+        fun matchesBg(idx: Int): Boolean {
+            val c = pixels[idx]
+            if (Color.alpha(c) < 20) return true
+            val dist = (abs(Color.red(c) - bgR) + abs(Color.green(c) - bgG) + abs(Color.blue(c) - bgB)) / 3
+            return dist <= tol
+        }
+
+        fun enqueueIfBg(x: Int, y: Int) {
+            val idx = y * w + x
+            if (!visited[idx] && matchesBg(idx)) {
+                visited[idx] = true
+                isBg[idx] = true
+                queue[tail++] = idx
             }
         }
+
+        // Seed all 4 outer edges
+        for (x in 0 until w) {
+            enqueueIfBg(x, 0)
+            enqueueIfBg(x, h - 1)
+        }
+        for (y in 0 until h) {
+            enqueueIfBg(0, y)
+            enqueueIfBg(w - 1, y)
+        }
+
+        // BFS flood-fill inward from edges
+        while (head < tail) {
+            val idx = queue[head++]
+            val x = idx % w
+            val y = idx / w
+            if (x > 0) enqueueIfBg(x - 1, y)
+            if (x + 1 < w) enqueueIfBg(x + 1, y)
+            if (y > 0) enqueueIfBg(x, y - 1)
+            if (y + 1 < h) enqueueIfBg(x, y + 1)
+        }
+
+        // Clear background pixels + soft 1px anti-alias feather on boundary
+        for (i in pixels.indices) {
+            if (isBg[i]) {
+                pixels[i] = Color.TRANSPARENT
+            }
+        }
+
+        for (y in 1 until h - 1) {
+            for (x in 1 until w - 1) {
+                val idx = y * w + x
+                if (isBg[idx]) continue
+                if (isBg[idx - 1] || isBg[idx + 1] || isBg[idx - w] || isBg[idx + w]) {
+                    val c = pixels[idx]
+                    val dist = (abs(Color.red(c) - bgR) + abs(Color.green(c) - bgG) + abs(Color.blue(c) - bgB)) / 3
+                    if (dist < tol + 35) {
+                        val a = ((dist - tol + 10) * Color.alpha(c) / 45).coerceIn(0, 255)
+                        pixels[idx] = Color.argb(a, Color.red(c), Color.green(c), Color.blue(c))
+                    }
+                }
+            }
+        }
+
         out.setPixels(pixels, 0, w, 0, 0, w, h)
         return out
     }
@@ -133,6 +211,7 @@ class OverlayPreviewView @JvmOverloads constructor(
         val outH = (rawH and -2).coerceAtLeast(16)
 
         val outBmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        outBmp.setHasAlpha(true)
         val c = Canvas(outBmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             alpha = (logoOpacity * 255f).toInt().coerceIn(25, 255)
@@ -206,7 +285,7 @@ class OverlayPreviewView @JvmOverloads constructor(
 
     private fun makeBaseFillPaint(scale: Float): Paint {
         val sizeBoost = when (fontStyleIndex) {
-            0, 1, 3 -> 1.25f // Script/handwriting fonts look crisper slightly larger
+            0, 1, 3 -> 1.25f
             8 -> 1.18f
             else -> 1.0f
         }
@@ -227,7 +306,7 @@ class OverlayPreviewView @JvmOverloads constructor(
         val fm = fill.fontMetrics
         val th = (fm.descent - fm.ascent).coerceAtLeast(10f)
         val padX = if (fontStyleIndex == 6) 24f * scale else 16f * scale
-        val padY = if (fontStyleIndex == 6) 12f * scale else 12f * scale
+        val padY = 12f * scale
         return Triple(tw + padX * 2f, th + padY * 2f, padX)
     }
 
@@ -247,7 +326,6 @@ class OverlayPreviewView @JvmOverloads constructor(
 
         when (fontStyleIndex) {
             0, 2, 3 -> {
-                // Signature / Brush / Flowing Cursive: Elegant soft cinematic shadow + clean fill
                 val sh = Paint(fill).apply {
                     color = Color.argb(210, 0, 0, 0)
                     maskFilter = BlurMaskFilter((px * 0.14f).coerceAtLeast(4f), BlurMaskFilter.Blur.NORMAL)
@@ -264,7 +342,6 @@ class OverlayPreviewView @JvmOverloads constructor(
             }
 
             1, 4 -> {
-                // Handwriting Neat / Brush Marker: Crisp clean outline + natural shadow
                 val sh = Paint(fill).apply { color = Color.argb(150, 0, 0, 0) }
                 canvas.drawText(text, baseX + 2.5f * scale, baseY + 2.5f * scale, sh)
                 val stroke = Paint(fill).apply {
@@ -278,7 +355,6 @@ class OverlayPreviewView @JvmOverloads constructor(
             }
 
             5 -> {
-                // Clean YouTube Subtitle: Crisp black outline + subtle shadow
                 val sh = Paint(fill).apply {
                     color = Color.argb(180, 0, 0, 0)
                     maskFilter = BlurMaskFilter((px * 0.12f).coerceAtLeast(3f), BlurMaskFilter.Blur.NORMAL)
@@ -295,7 +371,6 @@ class OverlayPreviewView @JvmOverloads constructor(
             }
 
             6 -> {
-                // Subtitle Dark Box: Classic sleek semi-transparent subtitle strip
                 val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(190, 8, 12, 22) }
                 val r = 10f * scale
                 canvas.drawRoundRect(box, r, r, bg)
@@ -303,7 +378,6 @@ class OverlayPreviewView @JvmOverloads constructor(
             }
 
             7 -> {
-                // Cinema Subtitle: Clean crisp outline + warm cinema contrast
                 val stroke = Paint(fill).apply {
                     style = Paint.Style.STROKE
                     color = Color.parseColor("#111827")
@@ -315,7 +389,6 @@ class OverlayPreviewView @JvmOverloads constructor(
             }
 
             8, 9 -> {
-                // YouTube Tall Impact / Anime Comic: Punchy outline + drop shadow
                 val sh = Paint(fill).apply { color = Color.argb(210, 0, 0, 0) }
                 canvas.drawText(text, baseX + 4f * scale, baseY + 4f * scale, sh)
                 val stroke = Paint(fill).apply {
@@ -329,7 +402,6 @@ class OverlayPreviewView @JvmOverloads constructor(
             }
 
             10 -> {
-                // Royal Fantasy Gold: Cinzel metallic gold gradient + dark outline
                 val stroke = Paint(fill).apply {
                     style = Paint.Style.STROKE
                     color = Color.parseColor("#3B1406")
@@ -349,7 +421,6 @@ class OverlayPreviewView @JvmOverloads constructor(
             }
 
             else -> {
-                // Sci-Fi Neon Glow: Orbitron + soft colored glow + crisp white core
                 val glow = Paint(fill).apply {
                     color = textColor
                     maskFilter = BlurMaskFilter((px * 0.30f).coerceAtLeast(7f), BlurMaskFilter.Blur.NORMAL)
@@ -463,6 +534,7 @@ class OverlayPreviewView @JvmOverloads constructor(
         val outH = ((bh.toInt() + 16).coerceAtLeast(16)) and -2
 
         val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        bmp.setHasAlpha(true)
         val c = Canvas(bmp)
         drawStyledText(c, overlayText, 8f, 8f, scale)
 

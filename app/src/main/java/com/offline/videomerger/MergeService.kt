@@ -649,12 +649,6 @@ class MergeService : Service() {
         }
     }
 
-    /**
-     * 100% LGPL Smart Edge-Blend Logo Remover for Video:
-     * Samples clean live background strips immediately outside the watermark box
-     * (top/bottom or top/left for corner logos like Gemini), blends smoothly with gblur,
-     * and overlays back onto the watermark box across the FULL video.
-     */
     private fun runRemoveLogo(cfg: RemoveLogoConfig?, outName: String) {
         if (cfg == null) {
             MergeState.update(MergeStatus(running = false, isError = true, message = "Video select karo."))
@@ -691,51 +685,46 @@ class MergeService : Service() {
                     "[0:v]split=3[base][s1][s2];" +
                         "[s1]crop=$bw:$strip:$bx:$topY,scale=$bw:$bh:flags=bilinear[p1];" +
                         "[s2]crop=$bw:$strip:$bx:$botY,scale=$bw:$bh:flags=bilinear[p2];" +
-                        "[p1][p2]blend=all_expr='A*(1-Y/H)+B*(Y/H)',gblur=sigma=3[patch];" +
+                        "[p1][p2]blend=all_expr='A*(1-Y/H)+B*(Y/H)',gblur=sigma=4[patch];" +
                         "[base][patch]overlay=$bx:$by[outv]"
                 }
                 hasTop && hasLeft -> {
-                    // Bottom-right corner logo (e.g. Google Gemini sparkle!)
                     val topY = by - strip
                     val leftX = bx - strip
                     "[0:v]split=3[base][s1][s2];" +
                         "[s1]crop=$bw:$strip:$bx:$topY,scale=$bw:$bh:flags=bilinear[p1];" +
                         "[s2]crop=$strip:$bh:$leftX:$by,scale=$bw:$bh:flags=bilinear[p2];" +
-                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=3[patch];" +
+                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=4[patch];" +
                         "[base][patch]overlay=$bx:$by[outv]"
                 }
                 hasTop && hasRight -> {
-                    // Bottom-left corner logo
                     val topY = by - strip
                     val rightX = bx + bw
                     "[0:v]split=3[base][s1][s2];" +
                         "[s1]crop=$bw:$strip:$bx:$topY,scale=$bw:$bh:flags=bilinear[p1];" +
                         "[s2]crop=$strip:$bh:$rightX:$by,scale=$bw:$bh:flags=bilinear[p2];" +
-                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=3[patch];" +
+                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=4[patch];" +
                         "[base][patch]overlay=$bx:$by[outv]"
                 }
                 hasBot && hasLeft -> {
-                    // Top-right corner logo
                     val botY = by + bh
                     val leftX = bx - strip
                     "[0:v]split=3[base][s1][s2];" +
                         "[s1]crop=$bw:$strip:$bx:$botY,scale=$bw:$bh:flags=bilinear[p1];" +
                         "[s2]crop=$strip:$bh:$leftX:$by,scale=$bw:$bh:flags=bilinear[p2];" +
-                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=3[patch];" +
+                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=4[patch];" +
                         "[base][patch]overlay=$bx:$by[outv]"
                 }
                 hasBot && hasRight -> {
-                    // Top-left corner logo
                     val botY = by + bh
                     val rightX = bx + bw
                     "[0:v]split=3[base][s1][s2];" +
                         "[s1]crop=$bw:$strip:$bx:$botY,scale=$bw:$bh:flags=bilinear[p1];" +
                         "[s2]crop=$strip:$bh:$rightX:$by,scale=$bw:$bh:flags=bilinear[p2];" +
-                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=3[patch];" +
+                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=4[patch];" +
                         "[base][patch]overlay=$bx:$by[outv]"
                 }
                 else -> {
-                    // Fallback: soft Gaussian blur on box
                     "[0:v]split=2[base][s1];" +
                         "[s1]crop=$bw:$bh:$bx:$by,gblur=sigma=12[patch];" +
                         "[base][patch]overlay=$bx:$by[outv]"
