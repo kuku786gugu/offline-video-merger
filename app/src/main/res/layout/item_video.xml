@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="#1E293B"
+    android:padding="10dp"
+    android:layout_marginBottom="6dp">
+
+    <TextView
+        android:id="@+id/tvIndex"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:gravity="center"
+        android:text="1"
+        android:textColor="#0F172A"
+        android:textStyle="bold"
+        android:background="#38BDF8"
+        android:layout_marginEnd="10dp" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tvName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="video.mp4"
+            android:textColor="#F8FAFC"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/tvMeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="10m 00s • 1920x1080 • 120 MB"
+            android:textColor="#94A3B8"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/btnUp"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:text="↑"
+        android:padding="0dp"
+        android:layout_marginEnd="4dp" />
+
+    <Button
+        android:id="@+id/btnDown"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:text="↓"
+        android:padding="0dp"
+        android:layout_marginEnd="4dp" />
+
+    <Button
+        android:id="@+id/btnRemove"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:text="✕"
+        android:padding="0dp"
+        android:backgroundTint="#EF4444"
+        android:textColor="#FFFFFF" />
+</LinearLayout>
