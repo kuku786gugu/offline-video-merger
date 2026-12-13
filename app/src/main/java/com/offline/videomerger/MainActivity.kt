@@ -117,6 +117,16 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val f = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "merger_crash.txt")
+                f.writeText("Crash: ${throwable}
+${throwable.stackTraceToString()}")
+            } catch (_: Exception) {
+            }
+            prevHandler?.uncaughtException(thread, throwable)
+        }
         setContentView(R.layout.activity_main)
 
         btnStoragePerm = findViewById(R.id.btnStoragePerm)

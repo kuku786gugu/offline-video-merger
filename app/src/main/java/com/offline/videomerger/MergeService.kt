@@ -42,6 +42,8 @@ class MergeService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     @Volatile
     private var cancelled = false
+    @Volatile
+    private var lastUiUpdateMs = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -288,6 +290,9 @@ class MergeService : Service() {
             },
             { /* log callback */ },
             { stats ->
+                val now = System.currentTimeMillis()
+                if (now - lastUiUpdateMs < 900L) return@executeWithArgumentsAsync
+                lastUiUpdateMs = now
                 val curMs = stats.time.toLong().coerceAtLeast(0L)
                 val pct = if (totalDurationMs > 0) {
                     ((curMs * 100) / totalDurationMs).toInt().coerceIn(0, 99)
@@ -297,8 +302,11 @@ class MergeService : Service() {
                 val msg =
                     "$modeLabel: $pct% • ${FormatUtils.formatDuration(curMs / 1000.0)} / ${FormatUtils.formatDuration(totalDurationMs / 1000.0)}"
                 MergeState.update(MergeStatus(running = true, progress = pct, message = msg))
-                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                nm.notify(NOTIF_ID, buildNotification(msg, pct))
+                try {
+                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.notify(NOTIF_ID, buildNotification(msg, pct))
+                } catch (_: Exception) {
+                }
             }
         )
         session.sessionId
@@ -331,6 +339,7 @@ class MergeService : Service() {
             val args = if (fastCut) {
                 listOf(
                     "-y",
+                    "-loglevel", "error",
                     "-ss", startStr,
                     "-i", inputPath,
                     "-t", durStr,
@@ -342,6 +351,7 @@ class MergeService : Service() {
             } else {
                 listOf(
                     "-y",
+                    "-loglevel", "error",
                     "-ss", startStr,
                     "-i", inputPath,
                     "-t", durStr,
@@ -402,7 +412,8 @@ class MergeService : Service() {
             val modeLabel: String
 
             if (chosenFast) {
-                modeLabel = "Fast Copy (0% Quality Loss)"
+                val pathType = if (inputs.all { !it.startsWith("saf:") }) "Direct" else "SAF"
+                modeLabel = "Fast Copy ($pathType)"
                 listFile = File(cacheDir, "concat_${System.currentTimeMillis()}.txt")
                 listFile.writeText(
                     inputs.joinToString("\n") { path ->
@@ -412,6 +423,7 @@ class MergeService : Service() {
                 args.addAll(
                     listOf(
                         "-y",
+                        "-loglevel", "error",
                         "-f", "concat",
                         "-safe", "0",
                         "-protocol_whitelist", "file,saf,pipe,crypto,data",
@@ -425,7 +437,7 @@ class MergeService : Service() {
                 val (tw, th) = resolveTargetRes(resolution, items[0])
                 modeLabel = "Universal Mode (${tw}x${th})"
                 args.add("-y")
-                args.addAll(listOf("-threads", "0"))
+                args.addAll(listOf("-loglevel", "error", "-threads", "0"))
                 for (inp in inputs) {
                     args.add("-i")
                     args.add(inp)
