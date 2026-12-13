@@ -4,14 +4,14 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="#0F172A"
-    android:padding="14dp">
+    android:padding="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginBottom="8dp">
+        android:layout_marginBottom="6dp">
 
         <TextView
             android:layout_width="0dp"
@@ -19,60 +19,74 @@
             android:layout_weight="1"
             android:text="Offline Video Studio"
             android:textColor="#38BDF8"
-            android:textSize="20sp"
+            android:textSize="19sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="v4 • OFFLINE"
+            android:text="v5 • OFFLINE"
             android:textColor="#86EFAC"
             android:textSize="11sp"
             android:textStyle="bold"
             android:background="#1E293B"
-            android:paddingHorizontal="10dp"
+            android:paddingHorizontal="9dp"
             android:paddingVertical="4dp" />
     </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnStoragePerm"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="40dp"
         android:text="Allow All Files Access (For 10GB+ Fast Work)"
         android:textAllCaps="false"
+        android:textSize="12sp"
         android:backgroundTint="#F59E0B"
         android:textColor="#0F172A"
-        android:layout_marginBottom="8dp"
+        android:layout_marginBottom="6dp"
         android:visibility="gone" />
 
-    <!-- 2 Tabs: Merge | Cut / Trim -->
+    <!-- 3 Tabs: Merge | Cut | Logo & Text -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginBottom="10dp">
+        android:layout_marginBottom="8dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabMerge"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="40dp"
             android:layout_weight="1"
-            android:text="Merge Videos"
+            android:text="Merge"
             android:textAllCaps="false"
+            android:textSize="13sp"
             android:textStyle="bold"
-            android:layout_marginEnd="6dp" />
+            android:layout_marginEnd="4dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabCut"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="40dp"
             android:layout_weight="1"
-            android:text="Cut / Trim Video"
+            android:text="Cut / Trim"
             android:textAllCaps="false"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:layout_marginEnd="4dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTabOverlay"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:text="Logo &amp; Text"
+            android:textAllCaps="false"
+            android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- TAB 1: MERGE SECTION -->
+    <!-- TAB 1: MERGE -->
     <LinearLayout
         android:id="@+id/sectionMerge"
         android:layout_width="match_parent"
@@ -84,7 +98,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:layout_marginBottom="8dp">
+            android:layout_marginBottom="6dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAddVideos"
@@ -113,8 +127,8 @@
             android:textColor="#CBD5E1"
             android:textSize="13sp"
             android:background="#1E293B"
-            android:padding="10dp"
-            android:layout_marginBottom="8dp" />
+            android:padding="9dp"
+            android:layout_marginBottom="6dp" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvQueue"
@@ -123,7 +137,7 @@
             android:layout_weight="1"
             android:background="#0B1220"
             android:padding="6dp"
-            android:layout_marginBottom="10dp" />
+            android:layout_marginBottom="8dp" />
 
         <EditText
             android:id="@+id/etOutputName"
@@ -134,20 +148,20 @@
             android:textColor="#F8FAFC"
             android:textColorHint="#94A3B8"
             android:background="#1E293B"
-            android:padding="10dp"
+            android:padding="9dp"
             android:singleLine="true"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginBottom="6dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:layout_marginBottom="8dp">
+            android:layout_marginBottom="6dp">
 
             <Spinner
                 android:id="@+id/spMode"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="42dp"
                 android:layout_weight="1"
                 android:background="#1E293B"
                 android:layout_marginEnd="6dp" />
@@ -155,7 +169,7 @@
             <Spinner
                 android:id="@+id/spResolution"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="42dp"
                 android:layout_weight="1"
                 android:background="#1E293B" />
         </LinearLayout>
@@ -163,7 +177,7 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnMerge"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="50dp"
             android:text="Merge &amp; Save Video"
             android:textAllCaps="false"
             android:textStyle="bold"
@@ -171,7 +185,7 @@
             android:textColor="#052E16" />
     </LinearLayout>
 
-    <!-- TAB 2: CUT / TRIM SECTION -->
+    <!-- TAB 2: CUT / TRIM -->
     <ScrollView
         android:id="@+id/sectionCut"
         android:layout_width="match_parent"
@@ -229,9 +243,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="00:00:00"
-                        android:hint="00:00:00"
                         android:textColor="#F8FAFC"
-                        android:textColorHint="#94A3B8"
                         android:background="#1E293B"
                         android:padding="10dp"
                         android:singleLine="true" />
@@ -256,22 +268,12 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="05:00:00"
-                        android:hint="05:00:00"
                         android:textColor="#F8FAFC"
-                        android:textColorHint="#94A3B8"
                         android:background="#1E293B"
                         android:padding="10dp"
                         android:singleLine="true" />
                 </LinearLayout>
             </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Output File Name"
-                android:textColor="#94A3B8"
-                android:textSize="12sp"
-                android:layout_marginBottom="4dp" />
 
             <EditText
                 android:id="@+id/etCutOutputName"
@@ -305,13 +307,206 @@
         </LinearLayout>
     </ScrollView>
 
+    <!-- TAB 3: LOGO & TEXT OVERLAY STUDIO -->
+    <ScrollView
+        android:id="@+id/sectionOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="6dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickOverlayVideo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="+ Select Video"
+                    android:textAllCaps="false"
+                    android:layout_marginEnd="6dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickLogo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="+ Upload Logo"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvOverlayInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Drag &amp; Drop: Preview box me Logo ya Text ko ungli se kahi bhi set karo."
+                android:textColor="#94A3B8"
+                android:textSize="12sp"
+                android:layout_marginBottom="6dp" />
+
+            <!-- Interactive Drag & Drop Live Preview Box -->
+            <com.offline.videomerger.OverlayPreviewView
+                android:id="@+id/overlayPreview"
+                android:layout_width="match_parent"
+                android:layout_height="190dp"
+                android:background="#020617"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/tvLogoSizeLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Logo Size: 18%"
+                android:textColor="#CBD5E1"
+                android:textSize="12sp" />
+
+            <SeekBar
+                android:id="@+id/seekLogoSize"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="45"
+                android:progress="13"
+                android:layout_marginBottom="4dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="4dp">
+
+                <CheckBox
+                    android:id="@+id/cbRemoveLogoBg"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Remove Logo BG"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvLogoOpacityLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Logo Opacity: 100%"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/seekLogoOpacity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="90"
+                android:progress="90"
+                android:layout_marginBottom="6dp" />
+
+            <EditText
+                android:id="@+id/etOverlayText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Custom Text likho (Hindi / English)..."
+                android:textColor="#F8FAFC"
+                android:textColorHint="#94A3B8"
+                android:background="#1E293B"
+                android:padding="9dp"
+                android:singleLine="true"
+                android:layout_marginBottom="6dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="6dp">
+
+                <Spinner
+                    android:id="@+id/spFontStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:background="#1E293B"
+                    android:layout_marginEnd="6dp" />
+
+                <Spinner
+                    android:id="@+id/spTextColor"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:background="#1E293B" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvTextSizeLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Text Size: 42"
+                android:textColor="#CBD5E1"
+                android:textSize="12sp" />
+
+            <SeekBar
+                android:id="@+id/seekTextSize"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="80"
+                android:progress="22"
+                android:layout_marginBottom="6dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Carrom Moving / Bounce Speed (Sirf Text Par)"
+                android:textColor="#94A3B8"
+                android:textSize="12sp"
+                android:layout_marginBottom="4dp" />
+
+            <Spinner
+                android:id="@+id/spMoveSpeed"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:background="#1E293B"
+                android:layout_marginBottom="8dp" />
+
+            <EditText
+                android:id="@+id/etOverlayOutputName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Branded_Video.mp4"
+                android:hint="Output File Name"
+                android:textColor="#F8FAFC"
+                android:textColorHint="#94A3B8"
+                android:background="#1E293B"
+                android:padding="9dp"
+                android:singleLine="true"
+                android:layout_marginBottom="8dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnStartOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:text="Apply Logo / Text &amp; Save Video"
+                android:textAllCaps="false"
+                android:textStyle="bold"
+                android:backgroundTint="#22C55E"
+                android:textColor="#052E16" />
+        </LinearLayout>
+    </ScrollView>
+
     <!-- SHARED LIVE PROGRESS + STOP BAR -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginTop="8dp">
+        android:layout_marginTop="6dp">
 
         <ProgressBar
             android:id="@+id/progressBar"
@@ -326,7 +521,7 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCancel"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:text="Stop"
             android:textAllCaps="false"
             android:backgroundTint="#EF4444"
@@ -339,9 +534,9 @@
         android:id="@+id/tvStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Ready — Merge ya Cut tab choose karo"
+        android:text="Ready — Merge, Cut ya Logo &amp; Text tab choose karo"
         android:textColor="#94A3B8"
-        android:textSize="13sp"
-        android:layout_marginTop="6dp" />
+        android:textSize="12sp"
+        android:layout_marginTop="4dp" />
 
 </LinearLayout>

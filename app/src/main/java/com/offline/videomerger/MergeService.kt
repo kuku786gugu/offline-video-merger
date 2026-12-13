@@ -18,6 +18,7 @@ import androidx.core.app.NotificationCompat
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.FFmpegKitConfig
 import com.arthenica.ffmpegkit.ReturnCode
+import com.arthenica.ffmpegkit.StatisticsCallback
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -29,6 +30,7 @@ class MergeService : Service() {
         const val NOTIF_ID = 1001
         const val ACTION_START = "ACTION_START"
         const val ACTION_CUT = "ACTION_CUT"
+        const val ACTION_OVERLAY = "ACTION_OVERLAY"
         const val ACTION_CANCEL = "ACTION_CANCEL"
         const val EXTRA_OUTPUT_NAME = "EXTRA_OUTPUT_NAME"
         const val EXTRA_MODE = "EXTRA_MODE"
@@ -57,38 +59,25 @@ class MergeService : Service() {
             ACTION_CANCEL -> {
                 cancelled = true
                 FFmpegKit.cancel()
-                MergeState.update(
-                    MergeStatus(
-                        running = false,
-                        progress = 0,
-                        message = "Process cancel kar diya gaya."
-                    )
-                )
+                MergeState.update(MergeStatus(running = false, progress = 0, message = "Process cancel kar diya gaya."))
                 stopSelf()
             }
 
             ACTION_START -> {
                 cancelled = false
-                val outName = FormatUtils.sanitizeFileName(
-                    intent.getStringExtra(EXTRA_OUTPUT_NAME) ?: "Merged_Video.mp4"
-                )
+                val outName = FormatUtils.sanitizeFileName(intent.getStringExtra(EXTRA_OUTPUT_NAME) ?: "Merged_Video.mp4")
                 val mode = intent.getStringExtra(EXTRA_MODE) ?: "auto"
                 val resolution = intent.getStringExtra(EXTRA_RESOLUTION) ?: "match"
                 val items = MergeState.pendingItems.toList()
 
                 startForeground(NOTIF_ID, buildNotification("Videos merge ho rahi hain...", 0))
                 acquireWakeLock()
-
-                executor.execute {
-                    runMerge(items, outName, mode, resolution)
-                }
+                executor.execute { runMerge(items, outName, mode, resolution) }
             }
 
             ACTION_CUT -> {
                 cancelled = false
-                val outName = FormatUtils.sanitizeFileName(
-                    intent.getStringExtra(EXTRA_OUTPUT_NAME) ?: "Cut_Video.mp4"
-                )
+                val outName = FormatUtils.sanitizeFileName(intent.getStringExtra(EXTRA_OUTPUT_NAME) ?: "Cut_Video.mp4")
                 val startSec = intent.getDoubleExtra(EXTRA_START_SEC, 0.0)
                 val endSec = intent.getDoubleExtra(EXTRA_END_SEC, 0.0)
                 val fastCut = intent.getBooleanExtra(EXTRA_CUT_FAST, true)
@@ -96,10 +85,17 @@ class MergeService : Service() {
 
                 startForeground(NOTIF_ID, buildNotification("Video cut ho rahi hai...", 0))
                 acquireWakeLock()
+                executor.execute { runCut(item, outName, startSec, endSec, fastCut) }
+            }
 
-                executor.execute {
-                    runCut(item, outName, startSec, endSec, fastCut)
-                }
+            ACTION_OVERLAY -> {
+                cancelled = false
+                val outName = FormatUtils.sanitizeFileName(intent.getStringExtra(EXTRA_OUTPUT_NAME) ?: "Branded_Video.mp4")
+                val cfg = MergeState.pendingOverlay
+
+                startForeground(NOTIF_ID, buildNotification("Logo/Text apply ho raha hai...", 0))
+                acquireWakeLock()
+                executor.execute { runOverlay(cfg, outName) }
             }
         }
         return START_NOT_STICKY
@@ -166,16 +162,21 @@ class MergeService : Service() {
         return candidate
     }
 
+    private fun createDirectOutputFile(fileName: String): File {
+        val dir = if (hasAllFilesAccess() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "MergedVideos")
+        } else {
+            File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "MergedVideos")
+        }
+        return uniqueFile(dir, fileName)
+    }
+
     private fun createOutputDestination(fileName: String): Triple<Uri?, File?, String> {
         if (hasAllFilesAccess()) {
-            val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-                "MergedVideos"
-            )
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "MergedVideos")
             val outFile = uniqueFile(dir, fileName)
             return Triple(null, outFile, outFile.absolutePath)
         }
-
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
@@ -188,10 +189,7 @@ class MergeService : Service() {
             val safOut = FFmpegKitConfig.getSafParameterForWrite(this, uri)
             Triple(uri, null, safOut)
         } else {
-            val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-                "MergedVideos"
-            )
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "MergedVideos")
             val outFile = uniqueFile(dir, fileName)
             Triple(null, outFile, outFile.absolutePath)
         }
@@ -227,6 +225,14 @@ class MergeService : Service() {
         }
     }
 
+    private fun updateNotifSafely(msg: String, pct: Int) {
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(NOTIF_ID, buildNotification(msg, pct))
+        } catch (_: Exception) {
+        }
+    }
+
     private fun executeFfmpeg(
         args: List<String>,
         modeLabel: String,
@@ -234,34 +240,23 @@ class MergeService : Service() {
         outName: String,
         outUri: Uri?,
         outFile: File?,
-        listFile: File?,
+        tempFiles: List<File>,
         hintOnFail: String
     ) {
         val startTimeMs = System.currentTimeMillis()
-        MergeState.update(
-            MergeStatus(
-                running = true,
-                progress = 0,
-                message = "Start ho gaya ($modeLabel)..."
-            )
-        )
+        lastUiUpdateMs = 0L
+        MergeState.update(MergeStatus(running = true, progress = 0, message = "Start ho gaya ($modeLabel)..."))
 
         val session = FFmpegKit.executeWithArgumentsAsync(
             args.toTypedArray(),
             { completedSession ->
                 val rc = completedSession.returnCode
-                listFile?.delete()
+                tempFiles.forEach { it.delete() }
                 releaseWakeLock()
 
                 if (cancelled || ReturnCode.isCancel(rc)) {
                     finalizeOutput(outUri, outFile, failed = true)
-                    MergeState.update(
-                        MergeStatus(
-                            running = false,
-                            progress = 0,
-                            message = "Process cancel kar diya gaya."
-                        )
-                    )
+                    MergeState.update(MergeStatus(running = false, progress = 0, message = "Process cancel kar diya gaya."))
                 } else if (ReturnCode.isSuccess(rc)) {
                     finalizeOutput(outUri, outFile, failed = false)
                     val secs = (System.currentTimeMillis() - startTimeMs) / 1000
@@ -289,32 +284,154 @@ class MergeService : Service() {
                 stopSelf()
             },
             { /* log callback */ },
-            com.arthenica.ffmpegkit.StatisticsCallback { stats ->
+            StatisticsCallback { stats ->
                 val now = System.currentTimeMillis()
                 if (now - lastUiUpdateMs < 900L) return@StatisticsCallback
                 lastUiUpdateMs = now
                 val curMs = stats.time.toLong().coerceAtLeast(0L)
-                val pct = if (totalDurationMs > 0) {
-                    ((curMs * 100) / totalDurationMs).toInt().coerceIn(0, 99)
-                } else {
-                    0
-                }
-                val msg =
-                    "$modeLabel: $pct% • ${FormatUtils.formatDuration(curMs / 1000.0)} / ${FormatUtils.formatDuration(totalDurationMs / 1000.0)}"
+                val pct = if (totalDurationMs > 0) ((curMs * 100) / totalDurationMs).toInt().coerceIn(0, 99) else 0
+                val msg = "$modeLabel: $pct% • ${FormatUtils.formatDuration(curMs / 1000.0)} / ${FormatUtils.formatDuration(totalDurationMs / 1000.0)}"
                 MergeState.update(MergeStatus(running = true, progress = pct, message = msg))
-                try {
-                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                    nm.notify(NOTIF_ID, buildNotification(msg, pct))
-                } catch (_: Exception) {
-                }
+                updateNotifSafely(msg, pct)
             }
         )
         session.sessionId
     }
 
+    private fun runMerge(items: List<VideoItem>, outName: String, mode: String, resolution: String) {
+        if (items.isEmpty()) {
+            MergeState.update(MergeStatus(running = false, isError = true, message = "Kam se kam 1 video add karo."))
+            stopSelf()
+            return
+        }
+
+        val chosenFast = when (mode) {
+            "fast" -> true
+            "universal" -> false
+            else -> canFastCopy(items)
+        }
+
+        // NATIVE ANDROID MEDIAMUXER FAST COPY (Zero FFmpegKit concat SIGSEGV! Handles 10GB+ in seconds!)
+        if (chosenFast) {
+            val startTimeMs = System.currentTimeMillis()
+            val outFile = createDirectOutputFile(outName)
+            try {
+                MergeState.update(MergeStatus(running = true, progress = 0, message = "Fast Copy (Native 0% Loss) start..."))
+                FastMp4Merger.merge(
+                    context = this,
+                    items = items,
+                    outputPath = outFile.absolutePath,
+                    isCancelled = { cancelled },
+                    onProgress = { pct, curMs, totMs ->
+                        val msg = "Fast Copy: $pct% • ${FormatUtils.formatDuration(curMs / 1000.0)} / ${FormatUtils.formatDuration(totMs / 1000.0)}"
+                        MergeState.update(MergeStatus(running = true, progress = pct, message = msg))
+                        updateNotifSafely(msg, pct)
+                    }
+                )
+                finalizeOutput(null, outFile, failed = false)
+                releaseWakeLock()
+                val secs = (System.currentTimeMillis() - startTimeMs) / 1000
+                MergeState.update(
+                    MergeStatus(
+                        running = false,
+                        progress = 100,
+                        isDone = true,
+                        message = "Complete! ${outFile.parentFile?.name}/${outFile.name} me save ho gaya (${secs}s)."
+                    )
+                )
+            } catch (e: InterruptedException) {
+                finalizeOutput(null, outFile, failed = true)
+                releaseWakeLock()
+                MergeState.update(MergeStatus(running = false, progress = 0, message = "Merge cancel kar diya gaya."))
+            } catch (e: Exception) {
+                finalizeOutput(null, outFile, failed = true)
+                releaseWakeLock()
+                MergeState.update(
+                    MergeStatus(
+                        running = false,
+                        progress = 0,
+                        isError = true,
+                        message = "Fast Copy fail hua (${e.message}). Universal Safe Mode try karo."
+                    )
+                )
+            } finally {
+                stopSelf()
+            }
+            return
+        }
+
+        // UNIVERSAL MODE (Any format / Mixed resolutions)
+        val totalDurationMs = (items.sumOf { it.durationSec.coerceAtLeast(0.0) } * 1000.0).toLong()
+        var outUri: Uri? = null
+        var outFile: File? = null
+
+        try {
+            val (createdUri, createdFile, outTarget) = createOutputDestination(outName)
+            outUri = createdUri
+            outFile = createdFile
+
+            val inputs = items.map { resolveInput(it) }
+            val (tw, th) = resolveTargetRes(resolution, items[0])
+            val args = mutableListOf("-y", "-loglevel", "error", "-threads", "0")
+            for (inp in inputs) {
+                args.add("-i")
+                args.add(inp)
+            }
+
+            val filterParts = mutableListOf<String>()
+            val concatInputs = StringBuilder()
+
+            items.forEachIndexed { idx, item ->
+                filterParts.add(
+                    "[$idx:v]scale=$tw:$th:flags=fast_bilinear:force_original_aspect_ratio=decrease," +
+                        "pad=$tw:$th:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p[v$idx]"
+                )
+                if (item.hasAudio) {
+                    filterParts.add("[$idx:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a$idx]")
+                } else {
+                    val dur = item.durationSec.coerceAtLeast(0.1)
+                    filterParts.add("anullsrc=channel_layout=stereo:sample_rate=44100,atrim=duration=${String.format(Locale.US, "%.3f", dur)}[a$idx]")
+                }
+                concatInputs.append("[v$idx][a$idx]")
+            }
+
+            filterParts.add("${concatInputs}concat=n=${items.size}:v=1:a=1[outv][outa]")
+            args.addAll(
+                listOf(
+                    "-filter_complex", filterParts.joinToString(";"),
+                    "-map", "[outv]",
+                    "-map", "[outa]",
+                    "-c:v", "mpeg4",
+                    "-q:v", "4",
+                    "-threads", "0",
+                    "-c:a", "aac",
+                    "-b:a", "192k",
+                    "-f", "mp4",
+                    outTarget
+                )
+            )
+
+            executeFfmpeg(
+                args = args,
+                modeLabel = "Universal Mode (${tw}x${th})",
+                totalDurationMs = totalDurationMs,
+                outName = outName,
+                outUri = outUri,
+                outFile = outFile,
+                tempFiles = emptyList(),
+                hintOnFail = ""
+            )
+        } catch (e: Exception) {
+            finalizeOutput(outUri, outFile, failed = true)
+            releaseWakeLock()
+            MergeState.update(MergeStatus(running = false, isError = true, message = "Error: ${e.message}"))
+            stopSelf()
+        }
+    }
+
     private fun runCut(item: VideoItem?, outName: String, startSec: Double, endSec: Double, fastCut: Boolean) {
         if (item == null) {
-            MergeState.update(MergeStatus(running = false, isError = true, message = "Pehle cut karne ke liye video select karo."))
+            MergeState.update(MergeStatus(running = false, isError = true, message = "Pehle video select karo."))
             stopSelf()
             return
         }
@@ -337,43 +454,19 @@ class MergeService : Service() {
             val durStr = String.format(Locale.US, "%.3f", durationSec)
 
             val args = if (fastCut) {
-                listOf(
-                    "-y",
-                    "-loglevel", "error",
-                    "-ss", startStr,
-                    "-i", inputPath,
-                    "-t", durStr,
-                    "-c", "copy",
-                    "-avoid_negative_ts", "make_zero",
-                    "-f", "mp4",
-                    outTarget
-                )
+                listOf("-y", "-loglevel", "error", "-ss", startStr, "-i", inputPath, "-t", durStr, "-c", "copy", "-avoid_negative_ts", "make_zero", "-f", "mp4", outTarget)
             } else {
-                listOf(
-                    "-y",
-                    "-loglevel", "error",
-                    "-ss", startStr,
-                    "-i", inputPath,
-                    "-t", durStr,
-                    "-c:v", "mpeg4",
-                    "-q:v", "4",
-                    "-threads", "0",
-                    "-c:a", "aac",
-                    "-b:a", "192k",
-                    "-f", "mp4",
-                    outTarget
-                )
+                listOf("-y", "-loglevel", "error", "-ss", startStr, "-i", inputPath, "-t", durStr, "-c:v", "mpeg4", "-q:v", "4", "-threads", "0", "-c:a", "aac", "-b:a", "192k", "-f", "mp4", outTarget)
             }
 
-            val label = if (fastCut) "Fast Cut (0% Quality Loss)" else "Safe Cut (Re-encode)"
             executeFfmpeg(
                 args = args,
-                modeLabel = label,
+                modeLabel = if (fastCut) "Fast Cut (0% Loss)" else "Safe Cut",
                 totalDurationMs = (durationSec * 1000.0).toLong(),
                 outName = outName,
                 outUri = outUri,
                 outFile = outFile,
-                listFile = null,
+                tempFiles = emptyList(),
                 hintOnFail = if (fastCut) " (Safe Cut try karein)" else ""
             )
         } catch (e: Exception) {
@@ -384,115 +477,104 @@ class MergeService : Service() {
         }
     }
 
-    private fun runMerge(items: List<VideoItem>, outName: String, mode: String, resolution: String) {
-        if (items.isEmpty()) {
-            MergeState.update(MergeStatus(running = false, isError = true, message = "Kam se kam 1 video add karo."))
+    private fun bounceExpr(speed: Int, axisMax: String, offsetPhase: Double): String {
+        // Smooth carrom-striker triangle wave bounce between 0 and (W-w) or (H-h)
+        val p = String.format(Locale.US, "%.2f", offsetPhase)
+        return "if(gt($axisMax,0),abs(mod(t*$speed+$p*($axisMax),2*($axisMax))-($axisMax)),0)"
+    }
+
+    private fun runOverlay(cfg: OverlayConfig?, outName: String) {
+        if (cfg == null) {
+            MergeState.update(MergeStatus(running = false, isError = true, message = "Video select karo."))
+            stopSelf()
+            return
+        }
+        if (cfg.logoPngPath == null && cfg.textPngPath == null) {
+            MergeState.update(MergeStatus(running = false, isError = true, message = "Kam se kam Logo ya Text add karo."))
             stopSelf()
             return
         }
 
-        val totalDurationMs = (items.sumOf { it.durationSec.coerceAtLeast(0.0) } * 1000.0).toLong()
         var outUri: Uri? = null
         var outFile: File? = null
-        var listFile: File? = null
+        val tempFiles = mutableListOf<File>()
+        cfg.logoPngPath?.let { tempFiles.add(File(it)) }
+        cfg.textPngPath?.let { tempFiles.add(File(it)) }
 
         try {
-            val chosenFast = when (mode) {
-                "fast" -> true
-                "universal" -> false
-                else -> canFastCopy(items)
-            }
-
             val (createdUri, createdFile, outTarget) = createOutputDestination(outName)
             outUri = createdUri
             outFile = createdFile
 
-            val inputs = items.map { resolveInput(it) }
-            val args = mutableListOf<String>()
-            val modeLabel: String
+            val videoPath = resolveInput(cfg.videoItem)
+            val vw = if (cfg.videoItem.width > 0) cfg.videoItem.width else 1280
+            val args = mutableListOf("-y", "-loglevel", "error", "-threads", "0", "-i", videoPath)
 
-            if (chosenFast) {
-                val pathType = if (inputs.all { !it.startsWith("saf:") }) "Direct" else "SAF"
-                modeLabel = "Fast Copy ($pathType)"
-                listFile = File(cacheDir, "concat_${System.currentTimeMillis()}.txt")
-                listFile.writeText(
-                    inputs.joinToString("\n") { path ->
-                        "file '${path.replace("'", "'\\''")}'"
-                    }
-                )
-                args.addAll(
-                    listOf(
-                        "-y",
-                        "-loglevel", "error",
-                        "-f", "concat",
-                        "-safe", "0",
-                        "-protocol_whitelist", "file,saf,pipe,crypto,data",
-                        "-i", listFile.absolutePath,
-                        "-c", "copy",
-                        "-f", "mp4",
-                        outTarget
-                    )
-                )
-            } else {
-                val (tw, th) = resolveTargetRes(resolution, items[0])
-                modeLabel = "Universal Mode (${tw}x${th})"
-                args.add("-y")
-                args.addAll(listOf("-loglevel", "error", "-threads", "0"))
-                for (inp in inputs) {
-                    args.add("-i")
-                    args.add(inp)
-                }
+            var nextIdx = 1
+            val logoIdx = if (cfg.logoPngPath != null) {
+                args.addAll(listOf("-i", cfg.logoPngPath))
+                nextIdx++
+            } else -1
 
-                val filterParts = mutableListOf<String>()
-                val concatInputs = StringBuilder()
+            val textIdx = if (cfg.textPngPath != null) {
+                args.addAll(listOf("-i", cfg.textPngPath))
+                nextIdx++
+            } else -1
 
-                items.forEachIndexed { idx, item ->
-                    filterParts.add(
-                        "[$idx:v]scale=$tw:$th:flags=fast_bilinear:force_original_aspect_ratio=decrease," +
-                            "pad=$tw:$th:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p[v$idx]"
-                    )
-                    if (item.hasAudio) {
-                        filterParts.add(
-                            "[$idx:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a$idx]"
-                        )
-                    } else {
-                        val dur = item.durationSec.coerceAtLeast(0.1)
-                        filterParts.add(
-                            "anullsrc=channel_layout=stereo:sample_rate=44100,atrim=duration=${String.format(Locale.US, "%.3f", dur)}[a$idx]"
-                        )
-                    }
-                    concatInputs.append("[v$idx][a$idx]")
-                }
+            val filters = mutableListOf<String>()
+            var curStream = "[0:v]"
 
-                filterParts.add("${concatInputs}concat=n=${items.size}:v=1:a=1[outv][outa]")
-                args.addAll(
-                    listOf(
-                        "-filter_complex", filterParts.joinToString(";"),
-                        "-map", "[outv]",
-                        "-map", "[outa]",
-                        "-c:v", "mpeg4",
-                        "-q:v", "4",
-                        "-threads", "0",
-                        "-c:a", "aac",
-                        "-b:a", "192k",
-                        "-f", "mp4",
-                        outTarget
-                    )
-                )
+            if (logoIdx != -1) {
+                val targetLogoW = ((vw * cfg.logoWidthFraction).toInt().coerceAtLeast(32)) and -2
+                filters.add("[$logoIdx:v]scale=$targetLogoW:-1[lg]")
+                // Logo stays fixed at dragged position; Carrom bounce applies to Text only
+                val xExpr = String.format(Locale.US, "W*%.4f", cfg.logoXFraction)
+                val yExpr = String.format(Locale.US, "H*%.4f", cfg.logoYFraction)
+                val nextLabel = if (textIdx != -1) "[vlg]" else "[outv]"
+                filters.add("${curStream}[lg]overlay=x='$xExpr':y='$yExpr':shortest=1$nextLabel")
+                curStream = nextLabel
             }
+
+            if (textIdx != -1) {
+                val xExpr = if (cfg.moveSpeedPxPerSec > 0) {
+                    bounceExpr((cfg.moveSpeedPxPerSec * 0.92).toInt().coerceAtLeast(15), "W-w", cfg.textXFracDouble())
+                } else {
+                    String.format(Locale.US, "W*%.4f", cfg.textXFraction)
+                }
+                val yExpr = if (cfg.moveSpeedPxPerSec > 0) {
+                    bounceExpr((cfg.moveSpeedPxPerSec * 0.68).toInt().coerceAtLeast(15), "H-h", cfg.textYFracDouble())
+                } else {
+                    String.format(Locale.US, "H*%.4f", cfg.textYFraction)
+                }
+                filters.add("${curStream}[$textIdx:v]overlay=x='$xExpr':y='$yExpr':shortest=1[outv]")
+            }
+
+            args.addAll(
+                listOf(
+                    "-filter_complex", filters.joinToString(";"),
+                    "-map", "[outv]",
+                    "-map", "0:a?",
+                    "-c:v", "mpeg4",
+                    "-q:v", "4",
+                    "-threads", "0",
+                    "-c:a", "copy",
+                    "-f", "mp4",
+                    outTarget
+                )
+            )
 
             executeFfmpeg(
                 args = args,
-                modeLabel = modeLabel,
-                totalDurationMs = totalDurationMs,
+                modeLabel = if (cfg.moveSpeedPxPerSec > 0) "Carrom Overlay" else "Logo/Text Overlay",
+                totalDurationMs = (cfg.videoItem.durationSec * 1000.0).toLong(),
                 outName = outName,
                 outUri = outUri,
                 outFile = outFile,
-                listFile = listFile,
-                hintOnFail = if (chosenFast) " (Universal Mode try karein)" else ""
+                tempFiles = tempFiles,
+                hintOnFail = ""
             )
         } catch (e: Exception) {
-            listFile?.delete()
+            tempFiles.forEach { it.delete() }
             finalizeOutput(outUri, outFile, failed = true)
             releaseWakeLock()
             MergeState.update(MergeStatus(running = false, isError = true, message = "Error: ${e.message}"))
@@ -500,13 +582,14 @@ class MergeService : Service() {
         }
     }
 
+    private fun OverlayConfig.logoXFracDouble() = logoXFraction.toDouble()
+    private fun OverlayConfig.logoYFracDouble() = logoYFraction.toDouble()
+    private fun OverlayConfig.textXFracDouble() = textXFraction.toDouble()
+    private fun OverlayConfig.textYFracDouble() = textYFraction.toDouble()
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(
-                CHANNEL_ID,
-                "Video Processing Progress",
-                NotificationManager.IMPORTANCE_LOW
-            )
+            val ch = NotificationChannel(CHANNEL_ID, "Video Processing Progress", NotificationManager.IMPORTANCE_LOW)
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(ch)
         }
