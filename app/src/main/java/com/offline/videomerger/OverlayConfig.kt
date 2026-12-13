@@ -14,3 +14,11 @@ data class OverlayConfig(
     val textYFraction: Float,
     val moveSpeedPxPerSec: Int
 )
+
+data class RemoveLogoConfig(
+    val videoItem: VideoItem,
+    val xFrac: Float,
+    val yFrac: Float,
+    val wFrac: Float,
+    val hFrac: Float
+)

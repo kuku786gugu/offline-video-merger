@@ -32,6 +32,7 @@ class MergeService : Service() {
         const val ACTION_START = "ACTION_START"
         const val ACTION_CUT = "ACTION_CUT"
         const val ACTION_OVERLAY = "ACTION_OVERLAY"
+        const val ACTION_REMOVE_LOGO = "ACTION_REMOVE_LOGO"
         const val ACTION_CANCEL = "ACTION_CANCEL"
         const val EXTRA_OUTPUT_NAME = "EXTRA_OUTPUT_NAME"
         const val EXTRA_MODE = "EXTRA_MODE"
@@ -98,6 +99,16 @@ class MergeService : Service() {
                 acquireWakeLock()
                 executor.execute { runOverlay(cfg, outName) }
             }
+
+            ACTION_REMOVE_LOGO -> {
+                cancelled = false
+                val outName = FormatUtils.sanitizeFileName(intent.getStringExtra(EXTRA_OUTPUT_NAME) ?: "Clean_NoLogo.mp4")
+                val cfg = MergeState.pendingRemoveLogo
+
+                startForeground(NOTIF_ID, buildNotification("Logo remove ho raha hai...", 0))
+                acquireWakeLock()
+                executor.execute { runRemoveLogo(cfg, outName) }
+            }
         }
         return START_NOT_STICKY
     }
@@ -163,11 +174,6 @@ class MergeService : Service() {
         return candidate
     }
 
-    /**
-     * Public output target for native MediaMuxer:
-     * ALWAYS saves to public Movies/MergedVideos (visible in Gallery & File Manager!)
-     * even when All Files Access is NOT granted, via MediaStore ParcelFileDescriptor.
-     */
     private fun createMuxerPublicTarget(fileName: String): Triple<Uri?, File?, ParcelFileDescriptor?> {
         if (hasAllFilesAccess() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "MergedVideos")
@@ -252,6 +258,7 @@ class MergeService : Service() {
     private fun executeFfmpeg(
         args: List<String>,
         modeLabel: String,
+        jobType: String,
         totalDurationMs: Long,
         outName: String,
         outUri: Uri?,
@@ -261,7 +268,7 @@ class MergeService : Service() {
     ) {
         val startTimeMs = System.currentTimeMillis()
         lastUiUpdateMs = 0L
-        MergeState.update(MergeStatus(running = true, progress = 0, message = "Start ho gaya ($modeLabel)..."))
+        MergeState.update(MergeStatus(running = true, progress = 0, jobType = jobType, message = "Start ho gaya ($modeLabel)..."))
 
         val session = FFmpegKit.executeWithArgumentsAsync(
             args.toTypedArray(),
@@ -282,6 +289,7 @@ class MergeService : Service() {
                             running = false,
                             progress = 100,
                             isDone = true,
+                            jobType = jobType,
                             outputUri = outUri?.toString(),
                             outputPath = outFile?.absolutePath,
                             outputName = savedName,
@@ -310,7 +318,7 @@ class MergeService : Service() {
                 val curMs = stats.time.toLong().coerceAtLeast(0L)
                 val pct = if (totalDurationMs > 0) ((curMs * 100) / totalDurationMs).toInt().coerceIn(0, 99) else 0
                 val msg = "$modeLabel: $pct% • ${FormatUtils.formatDuration(curMs / 1000.0)} / ${FormatUtils.formatDuration(totalDurationMs / 1000.0)}"
-                MergeState.update(MergeStatus(running = true, progress = pct, message = msg))
+                MergeState.update(MergeStatus(running = true, progress = pct, jobType = jobType, message = msg))
                 updateNotifSafely(msg, pct)
             }
         )
@@ -330,7 +338,6 @@ class MergeService : Service() {
             else -> canFastCopy(items)
         }
 
-        // NATIVE ANDROID MEDIAMUXER FAST COPY (Saves publicly to Movies/MergedVideos!)
         if (chosenFast) {
             val startTimeMs = System.currentTimeMillis()
             var outUri: Uri? = null
@@ -342,7 +349,7 @@ class MergeService : Service() {
                 outFile = target.second
                 pfd = target.third
 
-                MergeState.update(MergeStatus(running = true, progress = 0, message = "Fast Copy (Native 0% Loss) start..."))
+                MergeState.update(MergeStatus(running = true, progress = 0, jobType = "merge", message = "Fast Copy (Native 0% Loss) start..."))
                 FastMp4Merger.merge(
                     context = this,
                     items = items,
@@ -351,7 +358,7 @@ class MergeService : Service() {
                     isCancelled = { cancelled },
                     onProgress = { pct, curMs, totMs ->
                         val msg = "Fast Copy: $pct% • ${FormatUtils.formatDuration(curMs / 1000.0)} / ${FormatUtils.formatDuration(totMs / 1000.0)}"
-                        MergeState.update(MergeStatus(running = true, progress = pct, message = msg))
+                        MergeState.update(MergeStatus(running = true, progress = pct, jobType = "merge", message = msg))
                         updateNotifSafely(msg, pct)
                     }
                 )
@@ -369,6 +376,7 @@ class MergeService : Service() {
                         running = false,
                         progress = 100,
                         isDone = true,
+                        jobType = "merge",
                         outputUri = outUri?.toString(),
                         outputPath = outFile?.absolutePath,
                         outputName = savedName,
@@ -404,7 +412,6 @@ class MergeService : Service() {
             return
         }
 
-        // UNIVERSAL MODE (Any format / Mixed resolutions)
         val totalDurationMs = (items.sumOf { it.durationSec.coerceAtLeast(0.0) } * 1000.0).toLong()
         var outUri: Uri? = null
         var outFile: File? = null
@@ -458,6 +465,7 @@ class MergeService : Service() {
             executeFfmpeg(
                 args = args,
                 modeLabel = "Universal Mode (${tw}x${th})",
+                jobType = "merge",
                 totalDurationMs = totalDurationMs,
                 outName = outName,
                 outUri = outUri,
@@ -506,6 +514,7 @@ class MergeService : Service() {
             executeFfmpeg(
                 args = args,
                 modeLabel = if (fastCut) "Fast Cut (0% Loss)" else "Safe Cut",
+                jobType = "cut",
                 totalDurationMs = (durationSec * 1000.0).toLong(),
                 outName = outName,
                 outUri = outUri,
@@ -585,7 +594,6 @@ class MergeService : Service() {
             var curStream = "[0:v]"
 
             if (logoIdx != -1) {
-                // Logo stays fixed at dragged position across the FULL video
                 val xExpr = String.format(Locale.US, "W*%.4f", cfg.logoXFraction)
                 val yExpr = String.format(Locale.US, "H*%.4f", cfg.logoYFraction)
                 val nextLabel = if (textIdx != -1) "[vlg]" else "[outv]"
@@ -594,7 +602,6 @@ class MergeService : Service() {
             }
 
             if (textIdx != -1) {
-                // Carrom bounce applies to Text ONLY across the FULL video
                 val xExpr = if (cfg.moveSpeedPxPerSec > 0) {
                     bounceExpr((cfg.moveSpeedPxPerSec * 0.92).toInt().coerceAtLeast(15), "W-w", cfg.textXFraction.toDouble())
                 } else {
@@ -625,6 +632,7 @@ class MergeService : Service() {
             executeFfmpeg(
                 args = args,
                 modeLabel = if (cfg.moveSpeedPxPerSec > 0) "Carrom Overlay" else "Logo/Text Overlay",
+                jobType = "overlay",
                 totalDurationMs = (cfg.videoItem.durationSec * 1000.0).toLong(),
                 outName = outName,
                 outUri = outUri,
@@ -634,6 +642,132 @@ class MergeService : Service() {
             )
         } catch (e: Exception) {
             tempFiles.forEach { it.delete() }
+            finalizeOutput(outUri, outFile, failed = true)
+            releaseWakeLock()
+            MergeState.update(MergeStatus(running = false, isError = true, message = "Error: ${e.message}"))
+            stopSelf()
+        }
+    }
+
+    /**
+     * 100% LGPL Smart Edge-Blend Logo Remover for Video:
+     * Samples clean live background strips immediately outside the watermark box
+     * (top/bottom or top/left for corner logos like Gemini), blends smoothly with gblur,
+     * and overlays back onto the watermark box across the FULL video.
+     */
+    private fun runRemoveLogo(cfg: RemoveLogoConfig?, outName: String) {
+        if (cfg == null) {
+            MergeState.update(MergeStatus(running = false, isError = true, message = "Video select karo."))
+            stopSelf()
+            return
+        }
+
+        var outUri: Uri? = null
+        var outFile: File? = null
+        try {
+            val (createdUri, createdFile, outTarget) = createOutputDestination(outName)
+            outUri = createdUri
+            outFile = createdFile
+
+            val videoPath = resolveInput(cfg.videoItem)
+            val vw = if (cfg.videoItem.width > 0) cfg.videoItem.width else 1280
+            val vh = if (cfg.videoItem.height > 0) cfg.videoItem.height else 720
+
+            val bw = ((cfg.wFrac * vw).toInt().coerceIn(16, vw - 16)) and -2
+            val bh = ((cfg.hFrac * vh).toInt().coerceIn(16, vh - 16)) and -2
+            val bx = ((cfg.xFrac * vw).toInt().coerceIn(0, vw - bw)) and -2
+            val by = ((cfg.yFrac * vh).toInt().coerceIn(0, vh - bh)) and -2
+
+            val strip = 8
+            val hasTop = by >= strip
+            val hasBot = by + bh + strip <= vh
+            val hasLeft = bx >= strip
+            val hasRight = bx + bw + strip <= vw
+
+            val filterComplex = when {
+                hasTop && hasBot -> {
+                    val topY = by - strip
+                    val botY = by + bh
+                    "[0:v]split=3[base][s1][s2];" +
+                        "[s1]crop=$bw:$strip:$bx:$topY,scale=$bw:$bh:flags=bilinear[p1];" +
+                        "[s2]crop=$bw:$strip:$bx:$botY,scale=$bw:$bh:flags=bilinear[p2];" +
+                        "[p1][p2]blend=all_expr='A*(1-Y/H)+B*(Y/H)',gblur=sigma=3[patch];" +
+                        "[base][patch]overlay=$bx:$by[outv]"
+                }
+                hasTop && hasLeft -> {
+                    // Bottom-right corner logo (e.g. Google Gemini sparkle!)
+                    val topY = by - strip
+                    val leftX = bx - strip
+                    "[0:v]split=3[base][s1][s2];" +
+                        "[s1]crop=$bw:$strip:$bx:$topY,scale=$bw:$bh:flags=bilinear[p1];" +
+                        "[s2]crop=$strip:$bh:$leftX:$by,scale=$bw:$bh:flags=bilinear[p2];" +
+                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=3[patch];" +
+                        "[base][patch]overlay=$bx:$by[outv]"
+                }
+                hasTop && hasRight -> {
+                    // Bottom-left corner logo
+                    val topY = by - strip
+                    val rightX = bx + bw
+                    "[0:v]split=3[base][s1][s2];" +
+                        "[s1]crop=$bw:$strip:$bx:$topY,scale=$bw:$bh:flags=bilinear[p1];" +
+                        "[s2]crop=$strip:$bh:$rightX:$by,scale=$bw:$bh:flags=bilinear[p2];" +
+                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=3[patch];" +
+                        "[base][patch]overlay=$bx:$by[outv]"
+                }
+                hasBot && hasLeft -> {
+                    // Top-right corner logo
+                    val botY = by + bh
+                    val leftX = bx - strip
+                    "[0:v]split=3[base][s1][s2];" +
+                        "[s1]crop=$bw:$strip:$bx:$botY,scale=$bw:$bh:flags=bilinear[p1];" +
+                        "[s2]crop=$strip:$bh:$leftX:$by,scale=$bw:$bh:flags=bilinear[p2];" +
+                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=3[patch];" +
+                        "[base][patch]overlay=$bx:$by[outv]"
+                }
+                hasBot && hasRight -> {
+                    // Top-left corner logo
+                    val botY = by + bh
+                    val rightX = bx + bw
+                    "[0:v]split=3[base][s1][s2];" +
+                        "[s1]crop=$bw:$strip:$bx:$botY,scale=$bw:$bh:flags=bilinear[p1];" +
+                        "[s2]crop=$strip:$bh:$rightX:$by,scale=$bw:$bh:flags=bilinear[p2];" +
+                        "[p1][p2]blend=all_expr='(A+B)/2',gblur=sigma=3[patch];" +
+                        "[base][patch]overlay=$bx:$by[outv]"
+                }
+                else -> {
+                    // Fallback: soft Gaussian blur on box
+                    "[0:v]split=2[base][s1];" +
+                        "[s1]crop=$bw:$bh:$bx:$by,gblur=sigma=12[patch];" +
+                        "[base][patch]overlay=$bx:$by[outv]"
+                }
+            }
+
+            val args = listOf(
+                "-y", "-loglevel", "error", "-threads", "0",
+                "-i", videoPath,
+                "-filter_complex", filterComplex,
+                "-map", "[outv]",
+                "-map", "0:a?",
+                "-c:v", "mpeg4",
+                "-q:v", "4",
+                "-threads", "0",
+                "-c:a", "copy",
+                "-f", "mp4",
+                outTarget
+            )
+
+            executeFfmpeg(
+                args = args,
+                modeLabel = "Smart Logo Removal",
+                jobType = "rmlogo",
+                totalDurationMs = (cfg.videoItem.durationSec * 1000.0).toLong(),
+                outName = outName,
+                outUri = outUri,
+                outFile = outFile,
+                tempFiles = emptyList(),
+                hintOnFail = ""
+            )
+        } catch (e: Exception) {
             finalizeOutput(outUri, outFile, failed = true)
             releaseWakeLock()
             MergeState.update(MergeStatus(running = false, isError = true, message = "Error: ${e.message}"))

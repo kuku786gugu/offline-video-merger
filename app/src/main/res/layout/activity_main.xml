@@ -4,7 +4,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="#0F172A"
-    android:padding="12dp">
+    android:padding="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -19,13 +19,13 @@
             android:layout_weight="1"
             android:text="Offline Video Studio"
             android:textColor="#38BDF8"
-            android:textSize="19sp"
+            android:textSize="18sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="v6 • OFFLINE"
+            android:text="v7 • OFFLINE"
             android:textColor="#86EFAC"
             android:textSize="11sp"
             android:textStyle="bold"
@@ -37,7 +37,7 @@
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnStoragePerm"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="38dp"
         android:text="Allow All Files Access (For 10GB+ Fast Work)"
         android:textAllCaps="false"
         android:textSize="12sp"
@@ -46,44 +46,173 @@
         android:layout_marginBottom="6dp"
         android:visibility="gone" />
 
-    <!-- 3 Tabs: Merge | Cut | Logo & Text -->
+    <!-- 4 Tabs: Merge | Cut | Logo/Text | Remove Logo -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginBottom="8dp">
+        android:layout_marginBottom="6dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabMerge"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_weight="1"
             android:text="Merge"
             android:textAllCaps="false"
-            android:textSize="13sp"
+            android:textSize="11sp"
             android:textStyle="bold"
-            android:layout_marginEnd="4dp" />
+            android:paddingHorizontal="2dp"
+            android:layout_marginEnd="3dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabCut"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_weight="1"
-            android:text="Cut / Trim"
+            android:text="Cut"
             android:textAllCaps="false"
-            android:textSize="13sp"
+            android:textSize="11sp"
             android:textStyle="bold"
-            android:layout_marginEnd="4dp" />
+            android:paddingHorizontal="2dp"
+            android:layout_marginEnd="3dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabOverlay"
             android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_weight="1"
-            android:text="Logo &amp; Text"
+            android:layout_height="38dp"
+            android:layout_weight="1.2"
+            android:text="Logo/Text"
             android:textAllCaps="false"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:paddingHorizontal="2dp"
+            android:layout_marginEnd="3dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTabRemoveLogo"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1.25"
+            android:text="Remove Logo"
+            android:textAllCaps="false"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:paddingHorizontal="2dp" />
+    </LinearLayout>
+
+    <!-- BUILT-IN INLINE VIDEO PLAYER (Plays right inside the same screen!) -->
+    <LinearLayout
+        android:id="@+id/inlinePlayerCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#020617"
+        android:padding="6dp"
+        android:layout_marginBottom="6dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="4dp">
+
+            <TextView
+                android:id="@+id/tvPlayerTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Playing Video"
+                android:textColor="#38BDF8"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/tvPlayerTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="00:00:00 / 00:00:00"
+                android:textColor="#CBD5E1"
+                android:textSize="11sp"
+                android:layout_marginEnd="6dp" />
+
+            <Button
+                android:id="@+id/btnClosePlayer"
+                android:layout_width="32dp"
+                android:layout_height="28dp"
+                android:text="✕"
+                android:textSize="11sp"
+                android:padding="0dp"
+                android:backgroundTint="#334155"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="175dp"
+            android:background="#000000">
+
+            <VideoView
+                android:id="@+id/inlineVideoView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_gravity="center" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="4dp">
+
+            <Button
+                android:id="@+id/btnPlayerToggle"
+                android:layout_width="40dp"
+                android:layout_height="32dp"
+                android:text="⏸"
+                android:textSize="12sp"
+                android:padding="0dp"
+                android:backgroundTint="#0EA5E9"
+                android:textColor="#0F172A" />
+
+            <SeekBar
+                android:id="@+id/seekPlayer"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:max="1000" />
+
+            <Button
+                android:id="@+id/btnSetCutStart"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:text="Set Start"
+                android:textAllCaps="false"
+                android:textSize="10sp"
+                android:paddingHorizontal="6dp"
+                android:backgroundTint="#22C55E"
+                android:textColor="#052E16"
+                android:layout_marginStart="4dp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnSetCutEnd"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:text="Set End"
+                android:textAllCaps="false"
+                android:textSize="10sp"
+                android:paddingHorizontal="6dp"
+                android:backgroundTint="#F59E0B"
+                android:textColor="#0F172A"
+                android:layout_marginStart="4dp"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- TAB 1: MERGE -->
@@ -125,9 +254,9 @@
             android:layout_height="wrap_content"
             android:text="Videos: 0  |  Total Time: 0m 00s  |  Size: 0 B"
             android:textColor="#CBD5E1"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:background="#1E293B"
-            android:padding="9dp"
+            android:padding="8dp"
             android:layout_marginBottom="6dp" />
 
         <androidx.recyclerview.widget.RecyclerView
@@ -137,7 +266,7 @@
             android:layout_weight="1"
             android:background="#0B1220"
             android:padding="6dp"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginBottom="6dp" />
 
         <EditText
             android:id="@+id/etOutputName"
@@ -161,7 +290,7 @@
             <Spinner
                 android:id="@+id/spMode"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="40dp"
                 android:layout_weight="1"
                 android:background="#1E293B"
                 android:layout_marginEnd="6dp" />
@@ -169,7 +298,7 @@
             <Spinner
                 android:id="@+id/spResolution"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="40dp"
                 android:layout_weight="1"
                 android:background="#1E293B" />
         </LinearLayout>
@@ -177,7 +306,7 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnMerge"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="48dp"
             android:text="Merge &amp; Save Video"
             android:textAllCaps="false"
             android:textStyle="bold"
@@ -202,7 +331,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:layout_marginBottom="10dp">
+                android:layout_marginBottom="8dp">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnPickCutVideo"
@@ -228,12 +357,12 @@
                 android:id="@+id/tvCutInfo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Koi video select nahi hai."
+                android:text="Video select karo — upar inline player me dekh kar Set Start / Set End dabao."
                 android:textColor="#CBD5E1"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 android:background="#1E293B"
-                android:padding="12dp"
-                android:layout_marginBottom="12dp" />
+                android:padding="10dp"
+                android:layout_marginBottom="10dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -309,19 +438,31 @@
             <Spinner
                 android:id="@+id/spCutMode"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
+                android:layout_height="42dp"
                 android:background="#1E293B"
-                android:layout_marginBottom="12dp" />
+                android:layout_marginBottom="10dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnStartCut"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="50dp"
                 android:text="Cut &amp; Save Video"
                 android:textAllCaps="false"
                 android:textStyle="bold"
                 android:backgroundTint="#22C55E"
                 android:textColor="#052E16" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPlayCutOutput"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:text="▶ Play Cut Video (Yahi Par)"
+                android:textAllCaps="false"
+                android:textStyle="bold"
+                android:backgroundTint="#38BDF8"
+                android:textColor="#0F172A"
+                android:layout_marginTop="8dp"
+                android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
 
@@ -382,11 +523,10 @@
                 android:textSize="12sp"
                 android:layout_marginBottom="6dp" />
 
-            <!-- Interactive Drag & Drop Live Preview Box -->
             <com.offline.videomerger.OverlayPreviewView
                 android:id="@+id/overlayPreview"
                 android:layout_width="match_parent"
-                android:layout_height="195dp"
+                android:layout_height="190dp"
                 android:background="#020617"
                 android:layout_marginBottom="8dp" />
 
@@ -461,7 +601,7 @@
                     android:id="@+id/spFontStyle"
                     android:layout_width="0dp"
                     android:layout_height="42dp"
-                    android:layout_weight="1.3"
+                    android:layout_weight="1.35"
                     android:background="#1E293B"
                     android:layout_marginEnd="6dp" />
 
@@ -529,6 +669,139 @@
         </LinearLayout>
     </ScrollView>
 
+    <!-- TAB 4: SMART LOGO / WATERMARK REMOVER (VIDEO & PHOTO) -->
+    <ScrollView
+        android:id="@+id/sectionRemoveLogo"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="6dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickRmVideo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="+ Select Video"
+                    android:textAllCaps="false"
+                    android:layout_marginEnd="4dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickRmPhoto"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="+ Select Photo"
+                    android:textAllCaps="false"
+                    android:backgroundTint="#8B5CF6"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginEnd="4dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPlayRmVideo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="▶"
+                    android:textAllCaps="false"
+                    android:backgroundTint="#0EA5E9"
+                    android:textColor="#0F172A"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvRmInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Red Box ko drag karke Gemini / Watermark logo ke upar rakho — auto clean blend kar dega."
+                android:textColor="#94A3B8"
+                android:textSize="12sp"
+                android:layout_marginBottom="6dp" />
+
+            <com.offline.videomerger.LogoRemoverView
+                android:id="@+id/logoRemoverPreview"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:background="#020617"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/tvRmWidthLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Box Width: 14%"
+                android:textColor="#CBD5E1"
+                android:textSize="12sp" />
+
+            <SeekBar
+                android:id="@+id/seekRmWidth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="46"
+                android:progress="10"
+                android:layout_marginBottom="4dp" />
+
+            <TextView
+                android:id="@+id/tvRmHeightLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Box Height: 12%"
+                android:textColor="#CBD5E1"
+                android:textSize="12sp" />
+
+            <SeekBar
+                android:id="@+id/seekRmHeight"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="36"
+                android:progress="8"
+                android:layout_marginBottom="4dp" />
+
+            <CheckBox
+                android:id="@+id/cbAutoDetectLogo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Smart Auto-Detect Logo inside Box (Best for Gemini / Corner Logos)"
+                android:textColor="#CBD5E1"
+                android:textSize="12sp"
+                android:layout_marginBottom="6dp" />
+
+            <EditText
+                android:id="@+id/etRmOutputName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Clean_NoLogo"
+                android:hint="Output File Name"
+                android:textColor="#F8FAFC"
+                android:textColorHint="#94A3B8"
+                android:background="#1E293B"
+                android:padding="9dp"
+                android:singleLine="true"
+                android:layout_marginBottom="8dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnStartRemoveLogo"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:text="Remove Logo &amp; Save Clean"
+                android:textAllCaps="false"
+                android:textStyle="bold"
+                android:backgroundTint="#22C55E"
+                android:textColor="#052E16" />
+        </LinearLayout>
+    </ScrollView>
+
     <!-- SHARED LIVE PROGRESS + STOP + PLAY SAVED VIDEO BAR -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -575,7 +848,7 @@
         android:id="@+id/tvStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Ready — Merge, Cut ya Logo &amp; Text tab choose karo"
+        android:text="Ready — Merge, Cut, Logo/Text ya Remove Logo tab choose karo"
         android:textColor="#94A3B8"
         android:textSize="12sp"
         android:layout_marginTop="4dp" />

@@ -22,8 +22,28 @@ class OverlayPreviewView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     init {
-        // Software layer ensures BlurMaskFilter & shadow styles match exported video 100%
         setLayerType(LAYER_TYPE_SOFTWARE, null)
+    }
+
+    private val fontCache = mutableMapOf<String, Typeface>()
+
+    private fun loadAssetFont(assetName: String, fallbackAsset: String?, fallbackTf: Typeface): Typeface {
+        fontCache[assetName]?.let { return it }
+        val loaded = try {
+            Typeface.createFromAsset(context.assets, "fonts/$assetName")
+        } catch (_: Exception) {
+            if (fallbackAsset != null) {
+                try {
+                    Typeface.createFromAsset(context.assets, "fonts/$fallbackAsset")
+                } catch (_: Exception) {
+                    fallbackTf
+                }
+            } else {
+                fallbackTf
+            }
+        }
+        fontCache[assetName] = loaded
+        return loaded
     }
 
     private var videoBgBitmap: Bitmap? = null
@@ -105,10 +125,6 @@ class OverlayPreviewView @JvmOverloads constructor(
         return out
     }
 
-    /**
-     * Exports Logo as raw RGBA bytes (no PNG decoder needed in FFmpegKit!).
-     * Returns Triple(filePath, width, height).
-     */
     fun renderLogoToRawRgba(cacheDir: File, targetVideoWidth: Int): Triple<String, Int, Int>? {
         val bmp = logoBitmap ?: return null
         val vw = targetVideoWidth.coerceAtLeast(720)
@@ -168,30 +184,40 @@ class OverlayPreviewView @JvmOverloads constructor(
     }
     private val logoRect = RectF()
     private val textRect = RectF()
-    private var draggingTarget: Int = 0 // 0=none, 1=logo, 2=text
+    private var draggingTarget: Int = 0
     private var lastTouchX = 0f
     private var lastTouchY = 0f
 
     private fun resolveTypeface(): Typeface {
         return when (fontStyleIndex) {
-            5 -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            6 -> Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
-            7 -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            8 -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            11 -> Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-            else -> Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            0 -> loadAssetFont("signature.ttf", "fallback_script.otf", Typeface.create(Typeface.SERIF, Typeface.ITALIC))
+            1 -> loadAssetFont("handwriting.ttf", "fallback_script.otf", Typeface.create(Typeface.SERIF, Typeface.ITALIC))
+            2 -> loadAssetFont("brush.ttf", "fallback_script.otf", Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC))
+            3 -> loadAssetFont("cursive.ttf", "fallback_script.otf", Typeface.create(Typeface.SERIF, Typeface.ITALIC))
+            4 -> loadAssetFont("marker.ttf", "fallback_bold.otf", Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD))
+            5, 6, 7 -> loadAssetFont("subtitle.ttf", "fallback_bold.otf", Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD))
+            8 -> loadAssetFont("youtube.ttf", "fallback_bold.otf", Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD))
+            9 -> loadAssetFont("anime.ttf", "fallback_bold.otf", Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC))
+            10 -> loadAssetFont("royal.ttf", "fallback_bold.otf", Typeface.create(Typeface.SERIF, Typeface.BOLD))
+            11 -> loadAssetFont("scifi.ttf", "fallback_bold.otf", Typeface.create(Typeface.MONOSPACE, Typeface.BOLD))
+            else -> loadAssetFont("subtitle.ttf", "fallback_bold.otf", Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD))
         }
     }
 
     private fun makeBaseFillPaint(scale: Float): Paint {
-        val px = textSizeSp * scale
+        val sizeBoost = when (fontStyleIndex) {
+            0, 1, 3 -> 1.25f // Script/handwriting fonts look crisper slightly larger
+            8 -> 1.18f
+            else -> 1.0f
+        }
+        val px = textSizeSp * scale * sizeBoost
         return Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = resolveTypeface()
             textSize = px
             color = textColor
             style = Paint.Style.FILL
-            if (fontStyleIndex == 7) letterSpacing = 0.18f
-            if (fontStyleIndex == 6) textSkewX = -0.22f
+            if (fontStyleIndex == 10) letterSpacing = 0.08f
+            if (fontStyleIndex == 11) letterSpacing = 0.06f
         }
     }
 
@@ -200,116 +226,114 @@ class OverlayPreviewView @JvmOverloads constructor(
         val tw = fill.measureText(text).coerceAtLeast(10f)
         val fm = fill.fontMetrics
         val th = (fm.descent - fm.ascent).coerceAtLeast(10f)
-        val padX = when (fontStyleIndex) {
-            3, 4, 8, 10 -> 26f * scale
-            else -> 16f * scale
-        }
-        val padY = when (fontStyleIndex) {
-            3, 4, 8, 10 -> 14f * scale
-            else -> 12f * scale
-        }
+        val padX = if (fontStyleIndex == 6) 24f * scale else 16f * scale
+        val padY = if (fontStyleIndex == 6) 12f * scale else 12f * scale
         return Triple(tw + padX * 2f, th + padY * 2f, padX)
     }
 
     private fun drawStyledText(canvas: Canvas, text: String, x: Float, y: Float, scale: Float) {
-        val px = textSizeSp * scale
         val fill = makeBaseFillPaint(scale)
+        val px = fill.textSize
         val fm = fill.fontMetrics
         val tw = fill.measureText(text)
         val th = fm.descent - fm.ascent
 
-        val padX = when (fontStyleIndex) {
-            3, 4, 8, 10 -> 26f * scale
-            else -> 16f * scale
-        }
-        val padY = when (fontStyleIndex) {
-            3, 4, 8, 10 -> 14f * scale
-            else -> 12f * scale
-        }
+        val padX = if (fontStyleIndex == 6) 24f * scale else 16f * scale
+        val padY = 12f * scale
 
         val box = RectF(x, y, x + tw + padX * 2f, y + th + padY * 2f)
         val baseX = x + padX
         val baseY = y + padY - fm.ascent
 
         when (fontStyleIndex) {
-            0 -> {
-                // YouTube Bold Outline (thick black stroke + crisp drop shadow)
-                val shadow = Paint(fill).apply { color = Color.argb(190, 0, 0, 0) }
-                canvas.drawText(text, baseX + 4f * scale, baseY + 4f * scale, shadow)
+            0, 2, 3 -> {
+                // Signature / Brush / Flowing Cursive: Elegant soft cinematic shadow + clean fill
+                val sh = Paint(fill).apply {
+                    color = Color.argb(210, 0, 0, 0)
+                    maskFilter = BlurMaskFilter((px * 0.14f).coerceAtLeast(4f), BlurMaskFilter.Blur.NORMAL)
+                }
+                canvas.drawText(text, baseX + 2.5f * scale, baseY + 3f * scale, sh)
+                val thinStroke = Paint(fill).apply {
+                    style = Paint.Style.STROKE
+                    color = Color.argb(170, 0, 0, 0)
+                    strokeWidth = (px * 0.06f).coerceAtLeast(1.8f)
+                    strokeJoin = Paint.Join.ROUND
+                }
+                canvas.drawText(text, baseX, baseY, thinStroke)
+                canvas.drawText(text, baseX, baseY, fill)
+            }
+
+            1, 4 -> {
+                // Handwriting Neat / Brush Marker: Crisp clean outline + natural shadow
+                val sh = Paint(fill).apply { color = Color.argb(150, 0, 0, 0) }
+                canvas.drawText(text, baseX + 2.5f * scale, baseY + 2.5f * scale, sh)
                 val stroke = Paint(fill).apply {
                     style = Paint.Style.STROKE
                     color = Color.BLACK
-                    strokeWidth = (px * 0.22f).coerceAtLeast(4f)
+                    strokeWidth = (px * 0.11f).coerceAtLeast(2.5f)
                     strokeJoin = Paint.Join.ROUND
                 }
                 canvas.drawText(text, baseX, baseY, stroke)
                 canvas.drawText(text, baseX, baseY, fill)
-            }
-
-            1 -> {
-                // Neon Glow (bright glowing aura + white core)
-                val glow = Paint(fill).apply {
-                    color = textColor
-                    maskFilter = BlurMaskFilter((px * 0.35f).coerceAtLeast(8f), BlurMaskFilter.Blur.NORMAL)
-                }
-                canvas.drawText(text, baseX, baseY, glow)
-                canvas.drawText(text, baseX, baseY, glow)
-                val outline = Paint(fill).apply {
-                    style = Paint.Style.STROKE
-                    color = textColor
-                    strokeWidth = (px * 0.10f).coerceAtLeast(2f)
-                    strokeJoin = Paint.Join.ROUND
-                }
-                canvas.drawText(text, baseX, baseY, outline)
-                val core = Paint(fill).apply { color = Color.WHITE }
-                canvas.drawText(text, baseX, baseY, core)
-            }
-
-            2 -> {
-                // 3D Block Shadow (layered diagonal extrusion)
-                val extrude = Paint(fill).apply { color = Color.parseColor("#0F172A") }
-                for (step in 7 downTo 1) {
-                    canvas.drawText(text, baseX + step * 1.4f * scale, baseY + step * 1.4f * scale, extrude)
-                }
-                val stroke = Paint(fill).apply {
-                    style = Paint.Style.STROKE
-                    color = Color.BLACK
-                    strokeWidth = (px * 0.16f).coerceAtLeast(3f)
-                    strokeJoin = Paint.Join.ROUND
-                }
-                canvas.drawText(text, baseX, baseY, stroke)
-                canvas.drawText(text, baseX, baseY, fill)
-            }
-
-            3 -> {
-                // Dark Pill Banner (rounded dark capsule + colored border)
-                val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(215, 10, 15, 28) }
-                val brd = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    color = textColor
-                    strokeWidth = (3.5f * scale).coerceAtLeast(2f)
-                }
-                val r = box.height() * 0.45f
-                canvas.drawRoundRect(box, r, r, bg)
-                canvas.drawRoundRect(box, r, r, brd)
-                canvas.drawText(text, baseX, baseY, fill)
-            }
-
-            4 -> {
-                // Red YouTube Badge (bold red rounded box + white text)
-                val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#DC2626") }
-                val r = 12f * scale
-                canvas.drawRoundRect(box, r, r, bg)
-                val whiteFill = Paint(fill).apply { color = Color.WHITE }
-                canvas.drawText(text, baseX, baseY, whiteFill)
             }
 
             5 -> {
-                // Gold Luxury Serif (metallic gold gradient + dark outline)
+                // Clean YouTube Subtitle: Crisp black outline + subtle shadow
+                val sh = Paint(fill).apply {
+                    color = Color.argb(180, 0, 0, 0)
+                    maskFilter = BlurMaskFilter((px * 0.12f).coerceAtLeast(3f), BlurMaskFilter.Blur.NORMAL)
+                }
+                canvas.drawText(text, baseX + 2f * scale, baseY + 3f * scale, sh)
                 val stroke = Paint(fill).apply {
                     style = Paint.Style.STROKE
-                    color = Color.parseColor("#451A03")
-                    strokeWidth = (px * 0.18f).coerceAtLeast(3f)
+                    color = Color.BLACK
+                    strokeWidth = (px * 0.15f).coerceAtLeast(3f)
+                    strokeJoin = Paint.Join.ROUND
+                }
+                canvas.drawText(text, baseX, baseY, stroke)
+                canvas.drawText(text, baseX, baseY, fill)
+            }
+
+            6 -> {
+                // Subtitle Dark Box: Classic sleek semi-transparent subtitle strip
+                val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(190, 8, 12, 22) }
+                val r = 10f * scale
+                canvas.drawRoundRect(box, r, r, bg)
+                canvas.drawText(text, baseX, baseY, fill)
+            }
+
+            7 -> {
+                // Cinema Subtitle: Clean crisp outline + warm cinema contrast
+                val stroke = Paint(fill).apply {
+                    style = Paint.Style.STROKE
+                    color = Color.parseColor("#111827")
+                    strokeWidth = (px * 0.18f).coerceAtLeast(3.5f)
+                    strokeJoin = Paint.Join.ROUND
+                }
+                canvas.drawText(text, baseX, baseY, stroke)
+                canvas.drawText(text, baseX, baseY, fill)
+            }
+
+            8, 9 -> {
+                // YouTube Tall Impact / Anime Comic: Punchy outline + drop shadow
+                val sh = Paint(fill).apply { color = Color.argb(210, 0, 0, 0) }
+                canvas.drawText(text, baseX + 4f * scale, baseY + 4f * scale, sh)
+                val stroke = Paint(fill).apply {
+                    style = Paint.Style.STROKE
+                    color = Color.BLACK
+                    strokeWidth = (px * 0.17f).coerceAtLeast(3.5f)
+                    strokeJoin = Paint.Join.ROUND
+                }
+                canvas.drawText(text, baseX, baseY, stroke)
+                canvas.drawText(text, baseX, baseY, fill)
+            }
+
+            10 -> {
+                // Royal Fantasy Gold: Cinzel metallic gold gradient + dark outline
+                val stroke = Paint(fill).apply {
+                    style = Paint.Style.STROKE
+                    color = Color.parseColor("#3B1406")
+                    strokeWidth = (px * 0.15f).coerceAtLeast(3f)
                     strokeJoin = Paint.Join.ROUND
                 }
                 val gold = Paint(fill).apply {
@@ -324,96 +348,22 @@ class OverlayPreviewView @JvmOverloads constructor(
                 canvas.drawText(text, baseX, baseY, gold)
             }
 
-            6 -> {
-                // Anime Action Italic (double comic outline + slant)
-                val outer = Paint(fill).apply {
-                    style = Paint.Style.STROKE
-                    color = Color.WHITE
-                    strokeWidth = (px * 0.28f).coerceAtLeast(5f)
-                    strokeJoin = Paint.Join.ROUND
-                }
-                val inner = Paint(fill).apply {
-                    style = Paint.Style.STROKE
-                    color = Color.BLACK
-                    strokeWidth = (px * 0.15f).coerceAtLeast(3f)
-                    strokeJoin = Paint.Join.ROUND
-                }
-                canvas.drawText(text, baseX, baseY, outer)
-                canvas.drawText(text, baseX, baseY, inner)
-                canvas.drawText(text, baseX, baseY, fill)
-            }
-
-            7 -> {
-                // Horror / Thriller Wide (red eerie glow + wide serif)
+            else -> {
+                // Sci-Fi Neon Glow: Orbitron + soft colored glow + crisp white core
                 val glow = Paint(fill).apply {
-                    color = Color.parseColor("#EF4444")
-                    maskFilter = BlurMaskFilter((px * 0.32f).coerceAtLeast(8f), BlurMaskFilter.Blur.NORMAL)
+                    color = textColor
+                    maskFilter = BlurMaskFilter((px * 0.30f).coerceAtLeast(7f), BlurMaskFilter.Blur.NORMAL)
                 }
                 canvas.drawText(text, baseX, baseY, glow)
                 val stroke = Paint(fill).apply {
                     style = Paint.Style.STROKE
-                    color = Color.BLACK
-                    strokeWidth = (px * 0.14f).coerceAtLeast(3f)
+                    color = textColor
+                    strokeWidth = (px * 0.09f).coerceAtLeast(2f)
                     strokeJoin = Paint.Join.ROUND
                 }
                 canvas.drawText(text, baseX, baseY, stroke)
-                canvas.drawText(text, baseX, baseY, fill)
-            }
-
-            8 -> {
-                // Cyber Tech Mono (terminal box + neon border)
-                val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(225, 2, 6, 23) }
-                val brd = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    color = Color.parseColor("#22D3EE")
-                    strokeWidth = (3f * scale).coerceAtLeast(2f)
-                }
-                canvas.drawRect(box, bg)
-                canvas.drawRect(box, brd)
-                canvas.drawText(text, baseX, baseY, fill)
-            }
-
-            9 -> {
-                // Sticker Pop (thick white sticker rim + black inner stroke)
-                val sticker = Paint(fill).apply {
-                    style = Paint.Style.STROKE
-                    color = Color.WHITE
-                    strokeWidth = (px * 0.34f).coerceAtLeast(6f)
-                    strokeJoin = Paint.Join.ROUND
-                }
-                val inner = Paint(fill).apply {
-                    style = Paint.Style.STROKE
-                    color = Color.BLACK
-                    strokeWidth = (px * 0.12f).coerceAtLeast(2f)
-                    strokeJoin = Paint.Join.ROUND
-                }
-                canvas.drawText(text, baseX, baseY, sticker)
-                canvas.drawText(text, baseX, baseY, inner)
-                canvas.drawText(text, baseX, baseY, fill)
-            }
-
-            10 -> {
-                // Soft Glass Bar (semi-transparent frosted bar)
-                val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(150, 15, 23, 42) }
-                val brd = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    color = Color.argb(140, 255, 255, 255)
-                    strokeWidth = (2f * scale).coerceAtLeast(1.5f)
-                }
-                val r = 14f * scale
-                canvas.drawRoundRect(box, r, r, bg)
-                canvas.drawRoundRect(box, r, r, brd)
-                canvas.drawText(text, baseX, baseY, fill)
-            }
-
-            else -> {
-                // Clean Minimal Shadow
-                val sh = Paint(fill).apply {
-                    color = Color.argb(210, 0, 0, 0)
-                    maskFilter = BlurMaskFilter((px * 0.14f).coerceAtLeast(4f), BlurMaskFilter.Blur.NORMAL)
-                }
-                canvas.drawText(text, baseX + 3f * scale, baseY + 3f * scale, sh)
-                canvas.drawText(text, baseX, baseY, fill)
+                val core = Paint(fill).apply { color = Color.WHITE }
+                canvas.drawText(text, baseX, baseY, core)
             }
         }
     }
@@ -505,10 +455,6 @@ class OverlayPreviewView @JvmOverloads constructor(
         return super.onTouchEvent(event)
     }
 
-    /**
-     * Exports styled Text as raw RGBA bytes (no PNG decoder needed in FFmpegKit!).
-     * Returns Triple(filePath, width, height).
-     */
     fun renderTextToRawRgba(cacheDir: File, videoWidth: Int): Triple<String, Int, Int>? {
         if (overlayText.isBlank()) return null
         val scale = (videoWidth.coerceAtLeast(720) / 720f)

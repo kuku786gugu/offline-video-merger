@@ -56,13 +56,13 @@ object FormatUtils {
         }
     }
 
-    fun sanitizeFileName(raw: String): String {
+    fun sanitizeFileName(raw: String, ext: String = ".mp4"): String {
         var clean = raw.trim().replace(Regex("[^A-Za-z0-9._ -]+"), "_").trim('.', ' ')
         if (clean.isEmpty()) {
-            clean = "Video_${System.currentTimeMillis() / 1000}"
+            clean = "Media_${System.currentTimeMillis() / 1000}"
         }
-        if (!clean.lowercase().endsWith(".mp4")) {
-            clean += ".mp4"
+        if (!clean.lowercase().endsWith(ext.lowercase())) {
+            clean += ext
         }
         return clean
     }

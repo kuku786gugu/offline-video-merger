@@ -10,11 +10,6 @@ import java.io.File
 import java.io.FileDescriptor
 import java.nio.ByteBuffer
 
-/**
- * 100% Native Android MediaExtractor + MediaMuxer lossless MP4 merger.
- * Supports BOTH direct file paths AND MediaStore FileDescriptor so output
- * ALWAYS appears in public Gallery / Movies/MergedVideos even without All Files Access.
- */
 object FastMp4Merger {
 
     fun merge(
