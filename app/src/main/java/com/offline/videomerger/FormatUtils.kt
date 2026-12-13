@@ -27,7 +27,7 @@ object FormatUtils {
     }
 
     fun sanitizeFileName(raw: String): String {
-        var clean = raw.trim().replace(Regex("[\\/:*?"<>|]+"), "_").trim('.', ' ')
+        var clean = raw.trim().replace(Regex("[^A-Za-z0-9._ -]+"), "_").trim('.', ' ')
         if (clean.isEmpty()) {
             clean = "Merged_${System.currentTimeMillis() / 1000}"
         }
