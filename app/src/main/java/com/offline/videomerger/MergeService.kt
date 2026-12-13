@@ -243,8 +243,8 @@ class MergeService : Service() {
                         "-filter_complex", filterParts.joinToString(";"),
                         "-map", "[outv]",
                         "-map", "[outa]",
-                        "-c:v", "h264_mediacodec",
-                        "-b:v", if (tw >= 1920) "8M" else "5M",
+                        "-c:v", "mpeg4",
+                        "-q:v", "3",
                         "-c:a", "aac",
                         "-b:a", "192k",
                         "-f", "mp4",
@@ -296,7 +296,7 @@ class MergeService : Service() {
                                 running = false,
                                 progress = 0,
                                 isError = true,
-                                message = "Merge fail ho gaya$hint. Log: ${completedSession.failStackTrace ?: rc}"
+                                message = "Merge fail ho gaya$hint. Log: ${completedSession.allLogsAsString?.trim()?.lines()?.takeLast(2)?.joinToString(" | ") ?: rc}"
                             )
                         )
                     }
