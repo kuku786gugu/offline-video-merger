@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
@@ -162,13 +163,28 @@ class MergeService : Service() {
         return candidate
     }
 
-    private fun createDirectOutputFile(fileName: String): File {
-        val dir = if (hasAllFilesAccess() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "MergedVideos")
-        } else {
-            File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "MergedVideos")
+    /**
+     * Public output target for native MediaMuxer:
+     * ALWAYS saves to public Movies/MergedVideos (visible in Gallery & File Manager!)
+     * even when All Files Access is NOT granted, via MediaStore ParcelFileDescriptor.
+     */
+    private fun createMuxerPublicTarget(fileName: String): Triple<Uri?, File?, ParcelFileDescriptor?> {
+        if (hasAllFilesAccess() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "MergedVideos")
+            val outFile = uniqueFile(dir, fileName)
+            return Triple(null, outFile, null)
         }
-        return uniqueFile(dir, fileName)
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/MergedVideos")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("Public Movies/MergedVideos me file create nahi ho payi.")
+        val pfd = contentResolver.openFileDescriptor(uri, "rw")
+            ?: throw IllegalStateException("MediaStore file descriptor open nahi hua.")
+        return Triple(uri, null, pfd)
     }
 
     private fun createOutputDestination(fileName: String): Triple<Uri?, File?, String> {
@@ -266,7 +282,10 @@ class MergeService : Service() {
                             running = false,
                             progress = 100,
                             isDone = true,
-                            message = "Complete! Movies/MergedVideos/$savedName me save ho gaya (${secs}s)."
+                            outputUri = outUri?.toString(),
+                            outputPath = outFile?.absolutePath,
+                            outputName = savedName,
+                            message = "Saved! Gallery & Movies/MergedVideos/$savedName (${secs}s)."
                         )
                     )
                 } else {
@@ -311,16 +330,24 @@ class MergeService : Service() {
             else -> canFastCopy(items)
         }
 
-        // NATIVE ANDROID MEDIAMUXER FAST COPY (Zero FFmpegKit concat SIGSEGV! Handles 10GB+ in seconds!)
+        // NATIVE ANDROID MEDIAMUXER FAST COPY (Saves publicly to Movies/MergedVideos!)
         if (chosenFast) {
             val startTimeMs = System.currentTimeMillis()
-            val outFile = createDirectOutputFile(outName)
+            var outUri: Uri? = null
+            var outFile: File? = null
+            var pfd: ParcelFileDescriptor? = null
             try {
+                val target = createMuxerPublicTarget(outName)
+                outUri = target.first
+                outFile = target.second
+                pfd = target.third
+
                 MergeState.update(MergeStatus(running = true, progress = 0, message = "Fast Copy (Native 0% Loss) start..."))
                 FastMp4Merger.merge(
                     context = this,
                     items = items,
-                    outputPath = outFile.absolutePath,
+                    outputPath = outFile?.absolutePath,
+                    outputFd = pfd?.fileDescriptor,
                     isCancelled = { cancelled },
                     onProgress = { pct, curMs, totMs ->
                         val msg = "Fast Copy: $pct% • ${FormatUtils.formatDuration(curMs / 1000.0)} / ${FormatUtils.formatDuration(totMs / 1000.0)}"
@@ -328,23 +355,40 @@ class MergeService : Service() {
                         updateNotifSafely(msg, pct)
                     }
                 )
-                finalizeOutput(null, outFile, failed = false)
+                try {
+                    pfd?.close()
+                } catch (_: Exception) {
+                }
+                pfd = null
+                finalizeOutput(outUri, outFile, failed = false)
                 releaseWakeLock()
                 val secs = (System.currentTimeMillis() - startTimeMs) / 1000
+                val savedName = outFile?.name ?: outName
                 MergeState.update(
                     MergeStatus(
                         running = false,
                         progress = 100,
                         isDone = true,
-                        message = "Complete! ${outFile.parentFile?.name}/${outFile.name} me save ho gaya (${secs}s)."
+                        outputUri = outUri?.toString(),
+                        outputPath = outFile?.absolutePath,
+                        outputName = savedName,
+                        message = "Saved! Gallery & Movies/MergedVideos/$savedName (${secs}s)."
                     )
                 )
             } catch (e: InterruptedException) {
-                finalizeOutput(null, outFile, failed = true)
+                try {
+                    pfd?.close()
+                } catch (_: Exception) {
+                }
+                finalizeOutput(outUri, outFile, failed = true)
                 releaseWakeLock()
                 MergeState.update(MergeStatus(running = false, progress = 0, message = "Merge cancel kar diya gaya."))
             } catch (e: Exception) {
-                finalizeOutput(null, outFile, failed = true)
+                try {
+                    pfd?.close()
+                } catch (_: Exception) {
+                }
+                finalizeOutput(outUri, outFile, failed = true)
                 releaseWakeLock()
                 MergeState.update(
                     MergeStatus(
@@ -478,7 +522,6 @@ class MergeService : Service() {
     }
 
     private fun bounceExpr(speed: Int, axisMax: String, offsetPhase: Double): String {
-        // Smooth carrom-striker triangle wave bounce between 0 and (W-w) or (H-h)
         val p = String.format(Locale.US, "%.2f", offsetPhase)
         return "if(gt($axisMax,0),abs(mod(t*$speed+$p*($axisMax),2*($axisMax))-($axisMax)),0)"
     }
@@ -489,7 +532,7 @@ class MergeService : Service() {
             stopSelf()
             return
         }
-        if (cfg.logoPngPath == null && cfg.textPngPath == null) {
+        if (cfg.logoRawPath == null && cfg.textRawPath == null) {
             MergeState.update(MergeStatus(running = false, isError = true, message = "Kam se kam Logo ya Text add karo."))
             stopSelf()
             return
@@ -498,8 +541,8 @@ class MergeService : Service() {
         var outUri: Uri? = null
         var outFile: File? = null
         val tempFiles = mutableListOf<File>()
-        cfg.logoPngPath?.let { tempFiles.add(File(it)) }
-        cfg.textPngPath?.let { tempFiles.add(File(it)) }
+        cfg.logoRawPath?.let { tempFiles.add(File(it)) }
+        cfg.textRawPath?.let { tempFiles.add(File(it)) }
 
         try {
             val (createdUri, createdFile, outTarget) = createOutputDestination(outName)
@@ -507,17 +550,34 @@ class MergeService : Service() {
             outFile = createdFile
 
             val videoPath = resolveInput(cfg.videoItem)
-            val vw = if (cfg.videoItem.width > 0) cfg.videoItem.width else 1280
             val args = mutableListOf("-y", "-loglevel", "error", "-threads", "0", "-i", videoPath)
 
             var nextIdx = 1
-            val logoIdx = if (cfg.logoPngPath != null) {
-                args.addAll(listOf("-i", cfg.logoPngPath))
+            val logoIdx = if (cfg.logoRawPath != null && cfg.logoRawW > 0 && cfg.logoRawH > 0) {
+                args.addAll(
+                    listOf(
+                        "-stream_loop", "-1",
+                        "-f", "rawvideo",
+                        "-pix_fmt", "rgba",
+                        "-s", "${cfg.logoRawW}x${cfg.logoRawH}",
+                        "-r", "30",
+                        "-i", cfg.logoRawPath
+                    )
+                )
                 nextIdx++
             } else -1
 
-            val textIdx = if (cfg.textPngPath != null) {
-                args.addAll(listOf("-i", cfg.textPngPath))
+            val textIdx = if (cfg.textRawPath != null && cfg.textRawW > 0 && cfg.textRawH > 0) {
+                args.addAll(
+                    listOf(
+                        "-stream_loop", "-1",
+                        "-f", "rawvideo",
+                        "-pix_fmt", "rgba",
+                        "-s", "${cfg.textRawW}x${cfg.textRawH}",
+                        "-r", "30",
+                        "-i", cfg.textRawPath
+                    )
+                )
                 nextIdx++
             } else -1
 
@@ -525,24 +585,23 @@ class MergeService : Service() {
             var curStream = "[0:v]"
 
             if (logoIdx != -1) {
-                val targetLogoW = ((vw * cfg.logoWidthFraction).toInt().coerceAtLeast(32)) and -2
-                filters.add("[$logoIdx:v]scale=$targetLogoW:-1[lg]")
-                // Logo stays fixed at dragged position; Carrom bounce applies to Text only
+                // Logo stays fixed at dragged position across the FULL video
                 val xExpr = String.format(Locale.US, "W*%.4f", cfg.logoXFraction)
                 val yExpr = String.format(Locale.US, "H*%.4f", cfg.logoYFraction)
                 val nextLabel = if (textIdx != -1) "[vlg]" else "[outv]"
-                filters.add("${curStream}[lg]overlay=x='$xExpr':y='$yExpr':shortest=1$nextLabel")
+                filters.add("${curStream}[$logoIdx:v]overlay=x='$xExpr':y='$yExpr':shortest=1$nextLabel")
                 curStream = nextLabel
             }
 
             if (textIdx != -1) {
+                // Carrom bounce applies to Text ONLY across the FULL video
                 val xExpr = if (cfg.moveSpeedPxPerSec > 0) {
-                    bounceExpr((cfg.moveSpeedPxPerSec * 0.92).toInt().coerceAtLeast(15), "W-w", cfg.textXFracDouble())
+                    bounceExpr((cfg.moveSpeedPxPerSec * 0.92).toInt().coerceAtLeast(15), "W-w", cfg.textXFraction.toDouble())
                 } else {
                     String.format(Locale.US, "W*%.4f", cfg.textXFraction)
                 }
                 val yExpr = if (cfg.moveSpeedPxPerSec > 0) {
-                    bounceExpr((cfg.moveSpeedPxPerSec * 0.68).toInt().coerceAtLeast(15), "H-h", cfg.textYFracDouble())
+                    bounceExpr((cfg.moveSpeedPxPerSec * 0.68).toInt().coerceAtLeast(15), "H-h", cfg.textYFraction.toDouble())
                 } else {
                     String.format(Locale.US, "H*%.4f", cfg.textYFraction)
                 }
@@ -581,11 +640,6 @@ class MergeService : Service() {
             stopSelf()
         }
     }
-
-    private fun OverlayConfig.logoXFracDouble() = logoXFraction.toDouble()
-    private fun OverlayConfig.logoYFracDouble() = logoYFraction.toDouble()
-    private fun OverlayConfig.textXFracDouble() = textXFraction.toDouble()
-    private fun OverlayConfig.textYFracDouble() = textYFraction.toDouble()
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -37,7 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.util.Collections
 
 class MainActivity : AppCompatActivity() {
@@ -46,6 +46,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: QueueAdapter
     private var selectedCutVideo: VideoItem? = null
     private var selectedOverlayVideo: VideoItem? = null
+    private var lastSavedUri: Uri? = null
+    private var lastSavedPath: String? = null
+    private var lastSavedName: String = "Saved Video"
 
     private lateinit var btnStoragePerm: Button
     private lateinit var btnTabMerge: Button
@@ -62,6 +65,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spResolution: Spinner
     private lateinit var btnMerge: Button
 
+    private lateinit var btnPlayCutVideo: Button
     private lateinit var tvCutInfo: TextView
     private lateinit var etStartTime: EditText
     private lateinit var etEndTime: EditText
@@ -69,6 +73,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spCutMode: Spinner
     private lateinit var btnStartCut: Button
 
+    private lateinit var btnPlayOverlayVideo: Button
     private lateinit var tvOverlayInfo: TextView
     private lateinit var overlayPreview: OverlayPreviewView
     private lateinit var tvLogoSizeLabel: TextView
@@ -86,6 +91,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnStartOverlay: Button
 
     private lateinit var btnCancel: Button
+    private lateinit var btnPlayOutput: Button
     private lateinit var progressBar: ProgressBar
 
     private val modeValues = arrayOf("auto", "fast", "universal")
@@ -98,6 +104,8 @@ class MainActivity : AppCompatActivity() {
         Color.parseColor("#22C55E"),
         Color.parseColor("#FB923C"),
         Color.parseColor("#F472B6"),
+        Color.parseColor("#A855F7"),
+        Color.parseColor("#00FFCC"),
         Color.BLACK
     )
     private val moveSpeeds = intArrayOf(0, 35, 80, 160, 290)
@@ -124,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             queue.addAll(probed)
             adapter.notifyDataSetChanged()
             updateStats()
-            tvStatus.text = "${probed.size} video(s) add ho gayi. Order set karke Merge dabao."
+            tvStatus.text = "${probed.size} video(s) add ho gayi. ▶ dabakar check kar sakte ho, phir Merge dabao."
         }
     }
 
@@ -143,12 +151,13 @@ class MainActivity : AppCompatActivity() {
             }
             if (item != null) {
                 selectedCutVideo = item
+                btnPlayCutVideo.visibility = View.VISIBLE
                 tvCutInfo.text =
                     "${item.name}\nTotal Time: ${FormatUtils.formatHms(item.durationSec)} (${FormatUtils.formatDuration(item.durationSec)})\nResolution: ${item.resolution}  •  Size: ${FormatUtils.formatSize(item.sizeBytes)}"
                 etStartTime.setText("00:00:00")
                 val defaultEnd = item.durationSec.coerceAtMost(5 * 3600.0)
                 etEndTime.setText(FormatUtils.formatHms(defaultEnd))
-                tvStatus.text = "Video ready hai! Start aur End time daal kar Cut & Save dabao."
+                tvStatus.text = "Video ready hai! ▶ Play se time dekh lo, phir Cut & Save dabao."
             }
         }
     }
@@ -159,17 +168,21 @@ class MainActivity : AppCompatActivity() {
         if (uri == null) return@registerForActivityResult
         tvStatus.text = "Video scan ho rahi hai..."
         lifecycleScope.launch {
-            val item = withContext(Dispatchers.IO) {
+            val (item, thumb) = withContext(Dispatchers.IO) {
                 try {
                     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 } catch (_: Exception) {
                 }
-                probeUri(uri)
+                val probed = probeUri(uri)
+                val frame = probed?.let { extractPreviewFrame(it) }
+                probed to frame
             }
             if (item != null) {
                 selectedOverlayVideo = item
+                btnPlayOverlayVideo.visibility = View.VISIBLE
+                overlayPreview.setVideoThumbnail(thumb)
                 tvOverlayInfo.text = "Selected: ${item.name} (${FormatUtils.formatDuration(item.durationSec)} • ${item.resolution}) — Preview me drag karo."
-                tvStatus.text = "Logo ya Text set karke Apply & Save dabao."
+                tvStatus.text = "Logo / Text set karke Apply & Save dabao."
             }
         }
     }
@@ -187,6 +200,35 @@ class MainActivity : AppCompatActivity() {
                 tvStatus.text = "Logo load ho gaya! Preview box me drag karke position set karo."
             } else {
                 Toast.makeText(this@MainActivity, "Logo image read nahi ho payi.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun extractPreviewFrame(item: VideoItem): Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            val rp = item.realPath
+            if (rp != null && File(rp).canRead()) {
+                retriever.setDataSource(rp)
+            } else {
+                retriever.setDataSource(this, item.uri)
+            }
+            val raw = retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: retriever.getFrameAtTime(0L)
+            if (raw != null && raw.width > 960) {
+                val h = (raw.height * 960f / raw.width).toInt().coerceAtLeast(1)
+                val scaled = Bitmap.createScaledBitmap(raw, 960, h, true)
+                raw.recycle()
+                scaled
+            } else {
+                raw
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
             }
         }
     }
@@ -219,6 +261,7 @@ class MainActivity : AppCompatActivity() {
         spResolution = findViewById(R.id.spResolution)
         btnMerge = findViewById(R.id.btnMerge)
 
+        btnPlayCutVideo = findViewById(R.id.btnPlayCutVideo)
         tvCutInfo = findViewById(R.id.tvCutInfo)
         etStartTime = findViewById(R.id.etStartTime)
         etEndTime = findViewById(R.id.etEndTime)
@@ -226,6 +269,7 @@ class MainActivity : AppCompatActivity() {
         spCutMode = findViewById(R.id.spCutMode)
         btnStartCut = findViewById(R.id.btnStartCut)
 
+        btnPlayOverlayVideo = findViewById(R.id.btnPlayOverlayVideo)
         tvOverlayInfo = findViewById(R.id.tvOverlayInfo)
         overlayPreview = findViewById(R.id.overlayPreview)
         tvLogoSizeLabel = findViewById(R.id.tvLogoSizeLabel)
@@ -243,6 +287,7 @@ class MainActivity : AppCompatActivity() {
         btnStartOverlay = findViewById(R.id.btnStartOverlay)
 
         btnCancel = findViewById(R.id.btnCancel)
+        btnPlayOutput = findViewById(R.id.btnPlayOutput)
         progressBar = findViewById(R.id.progressBar)
 
         btnStoragePerm.setOnClickListener {
@@ -266,6 +311,9 @@ class MainActivity : AppCompatActivity() {
         val rvQueue = findViewById<RecyclerView>(R.id.rvQueue)
         adapter = QueueAdapter(
             queue,
+            onPlay = { item ->
+                VideoPlayerDialog.show(this, item.name, item.uri, item.realPath)
+            },
             onMove = { from, to ->
                 Collections.swap(queue, from, to)
                 adapter.notifyItemMoved(from, to)
@@ -283,8 +331,29 @@ class MainActivity : AppCompatActivity() {
         spMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("Auto Smart (Best)", "Fast Copy (0% Loss)", "Universal Safe (All Formats)"))
         spResolution.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("Match 1st Video", "1080p (16:9)", "720p (16:9)", "1080p Shorts (9:16)", "720p Shorts (9:16)"))
         spCutMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("Fast Cut (Instant, 0% Loss)", "Safe Cut (Re-encode)"))
-        spFontStyle.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("Bold Impact", "Serif Classic", "Monospace Tech", "Italic Modern", "Clean Sans"))
-        spTextColor.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("White", "Gold / Yellow", "Red", "Cyan Blue", "Neon Green", "Orange", "Pink", "Black"))
+        spFontStyle.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            arrayOf(
+                "YouTube Bold Outline",
+                "Neon Glow",
+                "3D Block Shadow",
+                "Dark Pill Banner",
+                "Red YouTube Badge",
+                "Gold Luxury Serif",
+                "Anime Action Italic",
+                "Horror Wide Glow",
+                "Cyber Tech Mono",
+                "Sticker Pop White",
+                "Soft Glass Bar",
+                "Clean Minimal Shadow"
+            )
+        )
+        spTextColor.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            arrayOf("White", "Gold / Yellow", "Red", "Cyan Blue", "Neon Green", "Orange", "Pink", "Purple", "Mint Neon", "Black")
+        )
         spMoveSpeed.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("Off (Fixed Position)", "Ultra Slow (Carrom)", "Slow (Carrom)", "Medium (Carrom)", "Fast (Carrom)"))
 
         seekLogoSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -354,8 +423,14 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnPickCutVideo).setOnClickListener {
             pickCutVideoLauncher.launch(arrayOf("video/*", "application/octet-stream"))
         }
+        btnPlayCutVideo.setOnClickListener {
+            selectedCutVideo?.let { VideoPlayerDialog.show(this, it.name, it.uri, it.realPath) }
+        }
         findViewById<Button>(R.id.btnPickOverlayVideo).setOnClickListener {
             pickOverlayVideoLauncher.launch(arrayOf("video/*", "application/octet-stream"))
+        }
+        btnPlayOverlayVideo.setOnClickListener {
+            selectedOverlayVideo?.let { VideoPlayerDialog.show(this, it.name, it.uri, it.realPath) }
         }
         findViewById<Button>(R.id.btnPickLogo).setOnClickListener {
             pickLogoLauncher.launch(arrayOf("image/*"))
@@ -367,6 +442,9 @@ class MainActivity : AppCompatActivity() {
         btnCancel.setOnClickListener {
             val stopIntent = Intent(this, MergeService::class.java).apply { action = MergeService.ACTION_CANCEL }
             startService(stopIntent)
+        }
+        btnPlayOutput.setOnClickListener {
+            VideoPlayerDialog.show(this, lastSavedName, lastSavedUri, lastSavedPath)
         }
 
         requestNotificationPermissionIfNeeded()
@@ -409,6 +487,15 @@ class MainActivity : AppCompatActivity() {
                 progressBar.visibility = if (st.running || st.isDone) View.VISIBLE else View.GONE
                 progressBar.progress = st.progress
                 tvStatus.text = st.message
+
+                if (st.isDone && (st.outputUri != null || st.outputPath != null)) {
+                    lastSavedUri = st.outputUri?.let { Uri.parse(it) }
+                    lastSavedPath = st.outputPath
+                    lastSavedName = st.outputName ?: "Saved Video"
+                    btnPlayOutput.visibility = View.VISIBLE
+                } else if (st.running) {
+                    btnPlayOutput.visibility = View.GONE
+                }
             }
         }
     }
@@ -464,20 +551,24 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        tvStatus.text = "Logo / Text prepare ho raha hai..."
         lifecycleScope.launch {
-            val (logoPath, textPath) = withContext(Dispatchers.IO) {
-                val lp = overlayPreview.renderLogoToPng(cacheDir)
-                val tp = overlayPreview.renderTextToPng(cacheDir, video.width)
-                lp to tp
+            val (logoData, textData) = withContext(Dispatchers.IO) {
+                val ld = overlayPreview.renderLogoToRawRgba(cacheDir, video.width)
+                val td = overlayPreview.renderTextToRawRgba(cacheDir, video.width)
+                ld to td
             }
 
             MergeState.pendingOverlay = OverlayConfig(
                 videoItem = video,
-                logoPngPath = logoPath,
+                logoRawPath = logoData?.first,
+                logoRawW = logoData?.second ?: 0,
+                logoRawH = logoData?.third ?: 0,
                 logoXFraction = overlayPreview.logoXFrac,
                 logoYFraction = overlayPreview.logoYFrac,
-                logoWidthFraction = overlayPreview.logoWidthFrac,
-                textPngPath = textPath,
+                textRawPath = textData?.first,
+                textRawW = textData?.second ?: 0,
+                textRawH = textData?.third ?: 0,
                 textXFraction = overlayPreview.textXFrac,
                 textYFraction = overlayPreview.textYFrac,
                 moveSpeedPxPerSec = moveSpeeds[spMoveSpeed.selectedItemPosition]

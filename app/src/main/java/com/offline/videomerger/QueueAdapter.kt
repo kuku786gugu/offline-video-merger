@@ -4,12 +4,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
 class QueueAdapter(
     private val items: MutableList<VideoItem>,
+    private val onPlay: (VideoItem) -> Unit,
     private val onMove: (Int, Int) -> Unit,
     private val onRemove: (Int) -> Unit
 ) : RecyclerView.Adapter<QueueAdapter.VH>() {
@@ -18,6 +18,7 @@ class QueueAdapter(
         val tvIndex: TextView = view.findViewById(R.id.tvIndex)
         val tvName: TextView = view.findViewById(R.id.tvName)
         val tvMeta: TextView = view.findViewById(R.id.tvMeta)
+        val btnPlay: Button = view.findViewById(R.id.btnPlay)
         val btnUp: Button = view.findViewById(R.id.btnUp)
         val btnDown: Button = view.findViewById(R.id.btnDown)
         val btnRemove: Button = view.findViewById(R.id.btnRemove)
@@ -40,6 +41,10 @@ class QueueAdapter(
         holder.btnUp.isEnabled = position > 0
         holder.btnDown.isEnabled = position < items.lastIndex
 
+        holder.btnPlay.setOnClickListener {
+            val pos = holder.bindingAdapterPosition
+            if (pos in items.indices) onPlay(items[pos])
+        }
         holder.btnUp.setOnClickListener {
             val pos = holder.bindingAdapterPosition
             if (pos > 0) onMove(pos, pos - 1)

@@ -7,31 +7,36 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import java.io.File
+import java.io.FileDescriptor
 import java.nio.ByteBuffer
 
 /**
  * 100% Native Android MediaExtractor + MediaMuxer lossless MP4 merger.
- * Avoids FFmpegKit concat-demuxer JNI SIGSEGV crashes and uses constant 4MB RAM
- * so 2GB, 10GB, or 20GB+ files merge cleanly in seconds with 0% quality loss.
+ * Supports BOTH direct file paths AND MediaStore FileDescriptor so output
+ * ALWAYS appears in public Gallery / Movies/MergedVideos even without All Files Access.
  */
 object FastMp4Merger {
 
     fun merge(
         context: Context,
         items: List<VideoItem>,
-        outputPath: String,
+        outputPath: String?,
+        outputFd: FileDescriptor?,
         isCancelled: () -> Boolean,
         onProgress: (Int, Long, Long) -> Unit
     ) {
         val totalDurationUs = (items.sumOf { it.durationSec.coerceAtLeast(0.0) } * 1_000_000.0).toLong()
-        val muxer = MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val muxer = when {
+            outputFd != null -> MediaMuxer(outputFd, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            outputPath != null -> MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            else -> throw IllegalArgumentException("Output destination missing.")
+        }
 
         var outVideoTrack = -1
         var outAudioTrack = -1
         var muxerStarted = false
 
         try {
-            // Configure tracks from first video
             val firstExtractor = openExtractor(context, items[0])
             try {
                 for (i in 0 until firstExtractor.trackCount) {
@@ -51,7 +56,6 @@ object FastMp4Merger {
                 throw IllegalStateException("Video/Audio track nahi mila.")
             }
 
-            // Preserve orientation from first video
             try {
                 val retriever = MediaMetadataRetriever()
                 val rp = items[0].realPath
@@ -71,7 +75,7 @@ object FastMp4Merger {
             muxer.start()
             muxerStarted = true
 
-            val buffer = ByteBuffer.allocateDirect(4 * 1024 * 1024) // Constant 4MB buffer
+            val buffer = ByteBuffer.allocateDirect(4 * 1024 * 1024)
             val info = MediaCodec.BufferInfo()
             var baseOffsetUs = 0L
             var lastProgressMs = 0L
@@ -134,7 +138,6 @@ object FastMp4Merger {
                         extractor.advance()
                     }
 
-                    // Advance base offset by clip length (+33ms frame step)
                     val clipDurUs = maxOf(maxClipPtsUs + 33_333L, (item.durationSec * 1_000_000.0).toLong())
                     baseOffsetUs += clipDurUs
                 } finally {

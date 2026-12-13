@@ -8,7 +8,10 @@ data class MergeStatus(
     val progress: Int = 0,
     val message: String = "Ready — Merge, Cut ya Logo & Text tab choose karo",
     val isDone: Boolean = false,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    val outputUri: String? = null,
+    val outputPath: String? = null,
+    val outputName: String? = null
 )
 
 object MergeState {
