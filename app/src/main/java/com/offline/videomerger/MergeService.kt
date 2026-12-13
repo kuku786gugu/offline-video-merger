@@ -289,9 +289,9 @@ class MergeService : Service() {
                 stopSelf()
             },
             { /* log callback */ },
-            { stats ->
+            com.arthenica.ffmpegkit.StatisticsCallback { stats ->
                 val now = System.currentTimeMillis()
-                if (now - lastUiUpdateMs < 900L) return@executeWithArgumentsAsync
+                if (now - lastUiUpdateMs < 900L) return@StatisticsCallback
                 lastUiUpdateMs = now
                 val curMs = stats.time.toLong().coerceAtLeast(0L)
                 val pct = if (totalDurationMs > 0) {
