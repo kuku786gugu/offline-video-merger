@@ -56,6 +56,7 @@ class MainActivity : AppCompatActivity() {
     private var selectedRmVideo: VideoItem? = null
     private var originalRmPhoto: Bitmap? = null
     private var currentRmPhoto: Bitmap? = null
+    private val rmPhotoHistory = ArrayDeque<Bitmap>()
 
     private var lastSavedUri: Uri? = null
     private var lastSavedPath: String? = null
@@ -147,12 +148,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnPlayRmVideo: Button
     private lateinit var tvRmInfo: TextView
     private lateinit var logoRemoverPreview: LogoRemoverView
+    private lateinit var panelVideoBoxControls: View
     private lateinit var tvRmWidthLabel: TextView
     private lateinit var seekRmWidth: SeekBar
     private lateinit var tvRmHeightLabel: TextView
     private lateinit var seekRmHeight: SeekBar
-    private lateinit var rowPhotoRmActions: View
+    private lateinit var panelPhotoBrushControls: View
+    private lateinit var tvBrushSizeLabel: TextView
+    private lateinit var seekBrushSize: SeekBar
     private lateinit var btnPreviewRmPhoto: Button
+    private lateinit var btnClearMask: Button
     private lateinit var btnUndoRmPhoto: Button
     private lateinit var etRmOutputName: EditText
     private lateinit var btnStartRemoveLogo: Button
@@ -294,11 +299,15 @@ class MainActivity : AppCompatActivity() {
             if (item != null) {
                 originalRmPhoto = null
                 currentRmPhoto = null
-                rowPhotoRmActions.visibility = View.GONE
+                rmPhotoHistory.clear()
+                panelPhotoBrushControls.visibility = View.GONE
+                panelVideoBoxControls.visibility = View.VISIBLE
+                logoRemoverPreview.brushMode = false
                 selectedRmVideo = item
                 btnPlayRmVideo.visibility = View.VISIBLE
+                btnStartRemoveLogo.text = "Save Clean Video"
                 logoRemoverPreview.previewBitmap = frame
-                tvRmInfo.text = "Video: ${item.name} (${item.resolution}) — Red box sirf logo par fit karo."
+                tvRmInfo.text = "Video: ${item.name} (${item.resolution}) — Red box sirf corner logo par fit karo."
                 tvStatus.text = "Red box set karke Save Clean Video dabao."
             }
         }
@@ -316,11 +325,16 @@ class MainActivity : AppCompatActivity() {
                 selectedRmVideo = null
                 originalRmPhoto = bmp
                 currentRmPhoto = bmp
+                rmPhotoHistory.clear()
                 btnPlayRmVideo.visibility = View.GONE
-                rowPhotoRmActions.visibility = View.VISIBLE
+                panelVideoBoxControls.visibility = View.GONE
+                panelPhotoBrushControls.visibility = View.VISIBLE
+                logoRemoverPreview.brushMode = true
+                logoRemoverPreview.clearMask()
+                btnStartRemoveLogo.text = "Save Clean Photo (Gallery)"
                 logoRemoverPreview.previewBitmap = bmp
-                tvRmInfo.text = "Photo Loaded (${bmp.width}x${bmp.height}) — Pehle 'Preview Remove' dabao, pasand aaye tabhi 'Save' dabao."
-                tvStatus.text = "Photo ready! Auto-save OFF hai — pehle Preview Remove check karo."
+                tvRmInfo.text = "Photo Ready (${bmp.width}x${bmp.height}) — Ungli se sirf us item par red paint karo, phir 'Erase Painted' dabao!"
+                tvStatus.text = "Brush ready! Sirf painted item hatega, baaki photo 100% safe rahegi."
             } else {
                 Toast.makeText(this@MainActivity, "Photo open nahi ho payi.", Toast.LENGTH_SHORT).show()
             }
@@ -452,12 +466,16 @@ class MainActivity : AppCompatActivity() {
         btnPlayRmVideo = findViewById(R.id.btnPlayRmVideo)
         tvRmInfo = findViewById(R.id.tvRmInfo)
         logoRemoverPreview = findViewById(R.id.logoRemoverPreview)
+        panelVideoBoxControls = findViewById(R.id.panelVideoBoxControls)
         tvRmWidthLabel = findViewById(R.id.tvRmWidthLabel)
         seekRmWidth = findViewById(R.id.seekRmWidth)
         tvRmHeightLabel = findViewById(R.id.tvRmHeightLabel)
         seekRmHeight = findViewById(R.id.seekRmHeight)
-        rowPhotoRmActions = findViewById(R.id.rowPhotoRmActions)
+        panelPhotoBrushControls = findViewById(R.id.panelPhotoBrushControls)
+        tvBrushSizeLabel = findViewById(R.id.tvBrushSizeLabel)
+        seekBrushSize = findViewById(R.id.seekBrushSize)
         btnPreviewRmPhoto = findViewById(R.id.btnPreviewRmPhoto)
+        btnClearMask = findViewById(R.id.btnClearMask)
         btnUndoRmPhoto = findViewById(R.id.btnUndoRmPhoto)
         etRmOutputName = findViewById(R.id.etRmOutputName)
         btnStartRemoveLogo = findViewById(R.id.btnStartRemoveLogo)
@@ -637,6 +655,16 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
 
+        seekBrushSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val sz = progress + 10
+                tvBrushSizeLabel.text = "Brush Size: $sz"
+                logoRemoverPreview.brushSizePx = sz.toFloat()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
         etOverlayText.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -696,29 +724,56 @@ class MainActivity : AppCompatActivity() {
             selectedRmVideo?.let { playInlineVideo(it.name, it.uri, it.realPath) }
         }
 
-        // Preview-only photo removal (NO auto-save!)
+        // Precision Finger-Brush Photo Erase (Preview only — NO auto-save!)
         btnPreviewRmPhoto.setOnClickListener {
             val base = currentRmPhoto ?: return@setOnClickListener
-            val xF = logoRemoverPreview.boxXFrac
-            val yF = logoRemoverPreview.boxYFrac
-            val wF = logoRemoverPreview.boxWFrac
-            val hF = logoRemoverPreview.boxHFrac
-            tvStatus.text = "Preview ban raha hai (save nahi hua hai)..."
+            if (!logoRemoverPreview.hasMask()) {
+                Toast.makeText(this, "Pehle ungli se us item par red paint karo jise hatana hai!", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val maskRes = logoRemoverPreview.buildMaskForBitmap(base.width, base.height) ?: return@setOnClickListener
+            tvStatus.text = "Sirf painted item remove ho raha hai (save nahi hua hai)..."
             lifecycleScope.launch {
                 val cleaned = withContext(Dispatchers.IO) {
-                    PhotoLogoRemover.removeLogoFromBitmap(base, xF, yF, wF, hF)
+                    val res = PhotoLogoRemover.removeMaskedPixels(
+                        base,
+                        maskRes.maskBitmap,
+                        maskRes.minX,
+                        maskRes.minY,
+                        maskRes.maxX,
+                        maskRes.maxY
+                    )
+                    maskRes.maskBitmap.recycle()
+                    res
                 }
+                if (rmPhotoHistory.size >= 6) rmPhotoHistory.removeFirst()
+                rmPhotoHistory.addLast(base)
                 currentRmPhoto = cleaned
+                logoRemoverPreview.clearMask()
                 logoRemoverPreview.previewBitmap = cleaned
-                tvStatus.text = "Preview ready! Sahi lage toh 'Save Clean Video / Photo' dabao, warna 'Undo' dabao."
+                tvStatus.text = "Done! Sahi lage toh 'Save Clean Photo' dabao, aur kuch hatana ho toh phir paint karo, ya 'Undo' dabao."
             }
         }
 
+        btnClearMask.setOnClickListener {
+            logoRemoverPreview.clearMask()
+            tvStatus.text = "Red paint clear ho gaya. Dobara ungli se paint karo."
+        }
+
         btnUndoRmPhoto.setOnClickListener {
-            val orig = originalRmPhoto ?: return@setOnClickListener
-            currentRmPhoto = orig
-            logoRemoverPreview.previewBitmap = orig
-            tvStatus.text = "Original photo wapas aa gaya."
+            if (rmPhotoHistory.isNotEmpty()) {
+                val prev = rmPhotoHistory.removeLast()
+                currentRmPhoto = prev
+                logoRemoverPreview.clearMask()
+                logoRemoverPreview.previewBitmap = prev
+                tvStatus.text = "Pichla step wapas aa gaya (Undo)."
+            } else {
+                val orig = originalRmPhoto ?: return@setOnClickListener
+                currentRmPhoto = orig
+                logoRemoverPreview.clearMask()
+                logoRemoverPreview.previewBitmap = orig
+                tvStatus.text = "Original photo wapas aa gaya."
+            }
         }
 
         btnMerge.setOnClickListener { startMergeService() }

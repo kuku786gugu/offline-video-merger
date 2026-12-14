@@ -25,7 +25,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="v8 • OFFLINE"
+            android:text="v9 • OFFLINE"
             android:textColor="#86EFAC"
             android:textSize="11sp"
             android:textStyle="bold"
@@ -723,7 +723,7 @@
                 android:id="@+id/tvRmInfo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Red Box ko sirf watermark/logo ke upar fit karo — Photo me pehle Preview dekho, pasand aaye tabhi Save karo."
+                android:text="Photo me ungli se sirf us item par paint karo jise hatana hai (baaki photo 100% safe rahegi). Video me Red Box fit karo."
                 android:textColor="#94A3B8"
                 android:textSize="12sp"
                 android:layout_marginBottom="6dp" />
@@ -731,70 +731,113 @@
             <com.offline.videomerger.LogoRemoverView
                 android:id="@+id/logoRemoverPreview"
                 android:layout_width="match_parent"
-                android:layout_height="220dp"
+                android:layout_height="260dp"
                 android:background="#020617"
                 android:layout_marginBottom="8dp" />
 
-            <TextView
-                android:id="@+id/tvRmWidthLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Box Width: 10%"
-                android:textColor="#CBD5E1"
-                android:textSize="12sp" />
-
-            <SeekBar
-                android:id="@+id/seekRmWidth"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="46"
-                android:progress="6"
-                android:layout_marginBottom="4dp" />
-
-            <TextView
-                android:id="@+id/tvRmHeightLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Box Height: 10%"
-                android:textColor="#CBD5E1"
-                android:textSize="12sp" />
-
-            <SeekBar
-                android:id="@+id/seekRmHeight"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="36"
-                android:progress="6"
-                android:layout_marginBottom="6dp" />
-
-            <!-- Photo Preview + Undo buttons (Shown when Photo is selected; NO auto-save!) -->
+            <!-- VIDEO MODE CONTROLS: Tight Red Box -->
             <LinearLayout
-                android:id="@+id/rowPhotoRmActions"
+                android:id="@+id/panelVideoBoxControls"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="8dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvRmWidthLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Box Width: 10%"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp" />
+
+                <SeekBar
+                    android:id="@+id/seekRmWidth"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="46"
+                    android:progress="6"
+                    android:layout_marginBottom="4dp" />
+
+                <TextView
+                    android:id="@+id/tvRmHeightLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Box Height: 10%"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp" />
+
+                <SeekBar
+                    android:id="@+id/seekRmHeight"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="36"
+                    android:progress="6"
+                    android:layout_marginBottom="6dp" />
+            </LinearLayout>
+
+            <!-- PHOTO MODE CONTROLS: Finger Brush Magic Eraser (NO auto-save!) -->
+            <LinearLayout
+                android:id="@+id/panelPhotoBrushControls"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
                 android:visibility="gone">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPreviewRmPhoto"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:text="Preview Remove"
-                    android:textAllCaps="false"
-                    android:backgroundTint="#0EA5E9"
-                    android:textColor="#0F172A"
-                    android:layout_marginEnd="6dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnUndoRmPhoto"
+                <TextView
+                    android:id="@+id/tvBrushSizeLabel"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
-                    android:text="Undo"
-                    android:textAllCaps="false"
-                    android:backgroundTint="#F59E0B"
-                    android:textColor="#0F172A" />
+                    android:layout_height="wrap_content"
+                    android:text="Brush Size: 32"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp" />
+
+                <SeekBar
+                    android:id="@+id/seekBrushSize"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="80"
+                    android:progress="22"
+                    android:layout_marginBottom="6dp" />
+
+                <LinearLayout
+                    android:id="@+id/rowPhotoRmActions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginBottom="8dp">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPreviewRmPhoto"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_weight="1.35"
+                        android:text="Erase Painted"
+                        android:textAllCaps="false"
+                        android:textStyle="bold"
+                        android:backgroundTint="#0EA5E9"
+                        android:textColor="#0F172A"
+                        android:layout_marginEnd="5dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnClearMask"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_weight="1"
+                        android:text="Clear Paint"
+                        android:textAllCaps="false"
+                        android:backgroundTint="#475569"
+                        android:textColor="#F8FAFC"
+                        android:layout_marginEnd="5dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnUndoRmPhoto"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:text="Undo"
+                        android:textAllCaps="false"
+                        android:backgroundTint="#F59E0B"
+                        android:textColor="#0F172A" />
+                </LinearLayout>
             </LinearLayout>
 
             <EditText

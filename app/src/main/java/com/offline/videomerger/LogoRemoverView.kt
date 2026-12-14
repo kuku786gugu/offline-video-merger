@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -16,12 +17,40 @@ class LogoRemoverView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
+    data class BrushStroke(
+        val points: MutableList<Pair<Float, Float>> = mutableListOf(),
+        val radiusPxView: Float = 32f
+    )
+
+    data class MaskResult(
+        val maskBitmap: Bitmap,
+        val minX: Int,
+        val minY: Int,
+        val maxX: Int,
+        val maxY: Int
+    )
+
     var previewBitmap: Bitmap? = null
         set(value) {
             field = value
             invalidate()
         }
 
+    /** True = Photo Finger Brush Magic Eraser; False = Video Tight Red Box */
+    var brushMode: Boolean = false
+        set(value) {
+            field = value
+            clearMask()
+            invalidate()
+        }
+
+    var brushSizePx: Float = 32f
+        set(value) {
+            field = value.coerceIn(10f, 95f)
+            invalidate()
+        }
+
+    // Video Red Box state
     var boxXFrac: Float = 0.84f
     var boxYFrac: Float = 0.84f
     var boxWFrac: Float = 0.10f
@@ -36,6 +65,12 @@ class LogoRemoverView @JvmOverloads constructor(
             boxYFrac = boxYFrac.coerceIn(0f, (1f - field).coerceAtLeast(0f))
             invalidate()
         }
+
+    private val strokes = mutableListOf<BrushStroke>()
+    private var activeStroke: BrushStroke? = null
+    private var touchX = -1f
+    private var touchY = -1f
+    private var isTouching = false
 
     private val imgRect = RectF()
     private val boxRect = RectF()
@@ -68,6 +103,88 @@ class LogoRemoverView @JvmOverloads constructor(
         textSize = 22f
         textAlign = Paint.Align.CENTER
     }
+    private val brushDrawPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(140, 239, 68, 68)
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val brushDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(140, 239, 68, 68)
+        style = Paint.Style.FILL
+    }
+    private val brushCursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+    }
+
+    fun hasMask(): Boolean = strokes.isNotEmpty()
+
+    fun clearMask() {
+        strokes.clear()
+        activeStroke = null
+        invalidate()
+    }
+
+    fun buildMaskForBitmap(imgW: Int, imgH: Int): MaskResult? {
+        if (strokes.isEmpty() || imgW <= 0 || imgH <= 0) return null
+        val maskBmp = Bitmap.createBitmap(imgW, imgH, Bitmap.Config.ARGB_8888)
+        maskBmp.setHasAlpha(true)
+        val c = Canvas(maskBmp)
+        val scaleToImg = if (imgRect.width() > 1f) (imgW / imgRect.width()) else 1f
+
+        val pStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.RED
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val pDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.RED
+            style = Paint.Style.FILL
+        }
+
+        var minX = imgW
+        var minY = imgH
+        var maxX = 0
+        var maxY = 0
+
+        for (s in strokes) {
+            if (s.points.isEmpty()) continue
+            val rImg = (s.radiusPxView * scaleToImg).coerceAtLeast(3f)
+            val radInt = rImg.toInt() + 2
+            pStroke.strokeWidth = rImg * 2f
+
+            if (s.points.size == 1) {
+                val px = s.points[0].first * imgW
+                val py = s.points[0].second * imgH
+                c.drawCircle(px, py, rImg, pDot)
+                minX = minOf(minX, (px - radInt).toInt())
+                minY = minOf(minY, (py - radInt).toInt())
+                maxX = maxOf(maxX, (px + radInt).toInt())
+                maxY = maxOf(maxY, (py + radInt).toInt())
+            } else {
+                val path = Path()
+                s.points.forEachIndexed { i, pt ->
+                    val px = pt.first * imgW
+                    val py = pt.second * imgH
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                    minX = minOf(minX, (px - radInt).toInt())
+                    minY = minOf(minY, (py - radInt).toInt())
+                    maxX = maxOf(maxX, (px + radInt).toInt())
+                    maxY = maxOf(maxY, (py + radInt).toInt())
+                }
+                c.drawPath(path, pStroke)
+            }
+        }
+
+        minX = minX.coerceIn(0, imgW - 1)
+        minY = minY.coerceIn(0, imgH - 1)
+        maxX = maxX.coerceIn(minX, imgW - 1)
+        maxY = maxY.coerceIn(minY, imgH - 1)
+        return MaskResult(maskBmp, minX, minY, maxX, maxY)
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -77,7 +194,7 @@ class LogoRemoverView @JvmOverloads constructor(
 
         val bmp = previewBitmap
         if (bmp == null) {
-            canvas.drawText("Video ya Photo select karo — Red box logo par rakho", w / 2f, h / 2f, hintPaint)
+            canvas.drawText("Photo ya Video select karo", w / 2f, h / 2f, hintPaint)
             imgRect.set(0f, 0f, w, h)
             return
         }
@@ -90,20 +207,88 @@ class LogoRemoverView @JvmOverloads constructor(
         imgRect.set(left, top, left + dw, top + dh)
         canvas.drawBitmap(bmp, null, imgRect, null)
 
-        val bx = imgRect.left + boxXFrac * imgRect.width()
-        val by = imgRect.top + boxYFrac * imgRect.height()
-        val bw = boxWFrac * imgRect.width()
-        val bh = boxHFrac * imgRect.height()
-        boxRect.set(bx, by, bx + bw, by + bh)
+        if (brushMode) {
+            // Draw finger-painted strokes clipped to image bounds
+            canvas.save()
+            canvas.clipRect(imgRect)
+            for (s in strokes) {
+                if (s.points.isEmpty()) continue
+                brushDrawPaint.strokeWidth = s.radiusPxView * 2f
+                if (s.points.size == 1) {
+                    val px = imgRect.left + s.points[0].first * imgRect.width()
+                    val py = imgRect.top + s.points[0].second * imgRect.height()
+                    canvas.drawCircle(px, py, s.radiusPxView, brushDotPaint)
+                } else {
+                    val path = Path()
+                    s.points.forEachIndexed { i, pt ->
+                        val px = imgRect.left + pt.first * imgRect.width()
+                        val py = imgRect.top + pt.second * imgRect.height()
+                        if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                    }
+                    canvas.drawPath(path, brushDrawPaint)
+                }
+            }
+            if (isTouching && touchX >= 0f && touchY >= 0f) {
+                canvas.drawCircle(touchX, touchY, brushSizePx / 2f, brushCursorPaint)
+            }
+            canvas.restore()
+        } else {
+            val bx = imgRect.left + boxXFrac * imgRect.width()
+            val by = imgRect.top + boxYFrac * imgRect.height()
+            val bw = boxWFrac * imgRect.width()
+            val bh = boxHFrac * imgRect.height()
+            boxRect.set(bx, by, bx + bw, by + bh)
 
-        canvas.drawRect(boxRect, boxFillPaint)
-        canvas.drawRect(boxRect, boxStrokePaint)
-        canvas.drawText("LOGO", boxRect.centerX(), (boxRect.top - 6f).coerceAtLeast(24f), labelPaint)
+            canvas.drawRect(boxRect, boxFillPaint)
+            canvas.drawRect(boxRect, boxStrokePaint)
+            canvas.drawText("LOGO", boxRect.centerX(), (boxRect.top - 6f).coerceAtLeast(24f), labelPaint)
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val iw = imgRect.width().coerceAtLeast(1f)
         val ih = imgRect.height().coerceAtLeast(1f)
+
+        if (brushMode) {
+            if (previewBitmap == null) return false
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    isTouching = true
+                    touchX = event.x
+                    touchY = event.y
+                    val fx = ((event.x - imgRect.left) / iw).coerceIn(0f, 1f)
+                    val fy = ((event.y - imgRect.top) / ih).coerceIn(0f, 1f)
+                    val stroke = BrushStroke(radiusPxView = brushSizePx / 2f)
+                    stroke.points.add(fx to fy)
+                    strokes.add(stroke)
+                    activeStroke = stroke
+                    invalidate()
+                    return true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    touchX = event.x
+                    touchY = event.y
+                    val fx = ((event.x - imgRect.left) / iw).coerceIn(0f, 1f)
+                    val fy = ((event.y - imgRect.top) / ih).coerceIn(0f, 1f)
+                    activeStroke?.points?.add(fx to fy)
+                    invalidate()
+                    return true
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    isTouching = false
+                    activeStroke = null
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    invalidate()
+                    return true
+                }
+            }
+            return true
+        }
+
+        // Video Red Box drag
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
