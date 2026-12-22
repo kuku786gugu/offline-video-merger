@@ -25,7 +25,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="v10 • FAST"
+            android:text="v11 • FAST"
             android:textColor="#86EFAC"
             android:textSize="11sp"
             android:textStyle="bold"

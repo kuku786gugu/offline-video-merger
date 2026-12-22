@@ -429,19 +429,14 @@ class MergeService : Service() {
             } catch (e: Exception) {
                 try { pfd?.close() } catch (_: Exception) {}
                 finalizeOutput(outUri, outFile, failed = true)
-                if (mode == "fast") {
-                    releaseWakeLock()
-                    MergeState.update(
-                        MergeStatus(
-                            running = false,
-                            progress = 0,
-                            isError = true,
-                            message = "Fast Copy support nahi hua (${e.message}). Auto Super Fast mode use karo."
-                        )
+                MergeState.update(
+                    MergeStatus(
+                        running = true,
+                        progress = 2,
+                        jobType = "merge",
+                        message = "Alag size/format mila (${e.message}) — Fast Universal auto start..."
                     )
-                    stopSelf()
-                    return
-                }
+                )
                 // In Auto mode: silently cascade to Tier 2 or Tier 3 instead of failing!
             }
             if (tier1Succeeded) {
@@ -523,11 +518,11 @@ class MergeService : Service() {
 
             items.forEachIndexed { idx, item ->
                 if (item.width == tw && item.height == th) {
-                    filterParts.add("[$idx:v]setsar=1,format=yuv420p[v$idx]")
+                    filterParts.add("[$idx:v]fps=30,setsar=1,format=yuv420p[v$idx]")
                 } else {
                     filterParts.add(
                         "[$idx:v]scale=$tw:$th:flags=fast_bilinear:force_original_aspect_ratio=decrease," +
-                            "pad=$tw:$th:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p[v$idx]"
+                            "pad=$tw:$th:(ow-iw)/2:(oh-ih)/2:black,fps=30,setsar=1,format=yuv420p[v$idx]"
                     )
                 }
                 if (item.hasAudio) {
@@ -545,10 +540,13 @@ class MergeService : Service() {
                     "-filter_complex", filterParts.joinToString(";"),
                     "-map", "[outv]",
                     "-map", "[outa]",
+                    "-r", "30",
                     "-c:v", "mpeg4",
-                    "-q:v", "5",
+                    "-q:v", "6",
                     "-bf", "0",
                     "-mbd", "0",
+                    "-cmp", "0",
+                    "-subcmp", "0",
                     "-threads", "0",
                     "-c:a", "aac",
                     "-b:a", "128k",
@@ -603,7 +601,7 @@ class MergeService : Service() {
             val args = if (fastCut) {
                 listOf("-y", "-loglevel", "error", "-ss", startStr, "-i", inputPath, "-t", durStr, "-c", "copy", "-avoid_negative_ts", "make_zero", "-f", "mp4", outTarget)
             } else {
-                listOf("-y", "-loglevel", "error", "-ss", startStr, "-i", inputPath, "-t", durStr, "-c:v", "mpeg4", "-q:v", "4", "-threads", "0", "-c:a", "aac", "-b:a", "192k", "-f", "mp4", outTarget)
+                listOf("-y", "-loglevel", "error", "-ss", startStr, "-i", inputPath, "-t", durStr, "-r", "30", "-c:v", "mpeg4", "-q:v", "5", "-bf", "0", "-mbd", "0", "-threads", "0", "-c:a", "aac", "-b:a", "192k", "-f", "mp4", outTarget)
             }
 
             executeFfmpeg(

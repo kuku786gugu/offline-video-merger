@@ -21,6 +21,54 @@ object FastMp4Merger {
         onProgress: (Int, Long, Long) -> Unit
     ) {
         val totalDurationUs = (items.sumOf { it.durationSec.coerceAtLeast(0.0) } * 1_000_000.0).toLong()
+
+        // PRE-FLIGHT CHECK: Verify ALL clips have matching video MIME & resolution BEFORE starting muxer
+        // so Samsung MPEG4Writer NEVER crashes natively at 99-100%!
+        var refVideoMime: String? = null
+        var refWidth = -1
+        var refHeight = -1
+        var refAudioMime: String? = null
+        var refAudioRate = -1
+
+        for ((clipIdx, item) in items.withIndex()) {
+            val checkExt = openExtractor(context, item)
+            try {
+                var vMime: String? = null
+                var vW = -1
+                var vH = -1
+                var aMime: String? = null
+                var aRate = -1
+                for (i in 0 until checkExt.trackCount) {
+                    val fmt = checkExt.getTrackFormat(i)
+                    val mime = fmt.getString(MediaFormat.KEY_MIME) ?: continue
+                    if (mime.startsWith("video/") && vMime == null) {
+                        vMime = mime
+                        vW = if (fmt.containsKey(MediaFormat.KEY_WIDTH)) fmt.getInteger(MediaFormat.KEY_WIDTH) else -1
+                        vH = if (fmt.containsKey(MediaFormat.KEY_HEIGHT)) fmt.getInteger(MediaFormat.KEY_HEIGHT) else -1
+                    } else if (mime.startsWith("audio/") && aMime == null) {
+                        aMime = mime
+                        aRate = if (fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) else -1
+                    }
+                }
+                if (clipIdx == 0) {
+                    refVideoMime = vMime
+                    refWidth = vW
+                    refHeight = vH
+                    refAudioMime = aMime
+                    refAudioRate = aRate
+                } else {
+                    if (vMime != refVideoMime || vW != refWidth || vH != refHeight) {
+                        throw IllegalStateException("Video ${clipIdx + 1} ka size/codec alag hai (${vW}x${vH} vs ${refWidth}x${refHeight})")
+                    }
+                    if (aMime != refAudioMime || (aRate != -1 && refAudioRate != -1 && aRate != refAudioRate)) {
+                        throw IllegalStateException("Video ${clipIdx + 1} ka audio alag hai (${aRate}Hz vs ${refAudioRate}Hz)")
+                    }
+                }
+            } finally {
+                checkExt.release()
+            }
+        }
+
         val muxer = when {
             outputFd != null -> MediaMuxer(outputFd, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             outputPath != null -> MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
@@ -73,6 +121,8 @@ object FastMp4Merger {
             val buffer = ByteBuffer.allocateDirect(4 * 1024 * 1024)
             val info = MediaCodec.BufferInfo()
             var baseOffsetUs = 0L
+            var lastVideoPtsUs = -1L
+            var lastAudioPtsUs = -1L
             var lastProgressMs = 0L
 
             for (item in items) {
@@ -111,13 +161,22 @@ object FastMp4Merger {
                         val relPts = (rawPts - firstSampleUs).coerceAtLeast(0L)
                         if (relPts > maxClipPtsUs) maxClipPtsUs = relPts
 
+                        var finalPts = baseOffsetUs + relPts
+                        val targetTrack = if (trackIdx == inVideoTrack) outVideoTrack else outAudioTrack
+                        if (targetTrack == outVideoTrack) {
+                            if (finalPts <= lastVideoPtsUs) finalPts = lastVideoPtsUs + 1_000L
+                            lastVideoPtsUs = finalPts
+                        } else if (targetTrack == outAudioTrack) {
+                            if (finalPts <= lastAudioPtsUs) finalPts = lastAudioPtsUs + 1_000L
+                            lastAudioPtsUs = finalPts
+                        }
+
                         info.offset = 0
                         info.size = size
-                        info.presentationTimeUs = baseOffsetUs + relPts
+                        info.presentationTimeUs = finalPts
                         @Suppress("DEPRECATION")
                         info.flags = extractor.sampleFlags
 
-                        val targetTrack = if (trackIdx == inVideoTrack) outVideoTrack else outAudioTrack
                         if (targetTrack != -1) {
                             muxer.writeSampleData(targetTrack, buffer, info)
                         }
