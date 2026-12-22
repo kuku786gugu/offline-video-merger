@@ -4,28 +4,26 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#080C14"
-    android:paddingHorizontal="12dp"
+    android:background="#09090B"
+    android:paddingHorizontal="14dp"
     android:paddingTop="10dp"
-    android:paddingBottom="8dp">
+    android:paddingBottom="10dp">
 
-    <!-- PREMIUM TOP HEADER: IMS STUDIO -->
+    <!-- 2026 FLAGSHIP HEADER: IMS STUDIO -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginBottom="8dp">
+        android:layout_marginBottom="10dp">
 
-        <TextView
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:gravity="center"
-            android:text="IMS"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:background="@drawable/bg_badge_ims"
+        <ImageView
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:src="@drawable/ic_launcher_foreground"
+            android:background="@drawable/bg_card_elevated"
+            android:padding="2dp"
+            android:contentDescription="IMS Logo"
             android:layout_marginEnd="10dp" />
 
         <LinearLayout
@@ -38,23 +36,41 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="IMS Studio"
-                android:textColor="#F8FAFC"
+                android:textColor="#FAFAFA"
                 android:textSize="19sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:letterSpacing="-0.02" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Fast Offline Video &amp; Photo Editor"
-                android:textColor="#64748B"
+                android:text="GPU Offline Creator Suite"
+                android:textColor="#71717A"
                 android:textSize="11sp" />
         </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnStoragePerm"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="Allow Storage"
+            android:textAllCaps="false"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:paddingHorizontal="10dp"
+            app:cornerRadius="99dp"
+            app:backgroundTint="#F59E0B"
+            android:textColor="#09090B"
+            android:layout_marginEnd="6dp"
+            android:visibility="gone" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="PRO • v12"
-            android:textColor="#34D399"
+            android:text="GPU • v13"
+            android:textColor="#C4B5FD"
             android:textSize="11sp"
             android:textStyle="bold"
             android:background="@drawable/bg_pill_pro"
@@ -62,32 +78,15 @@
             android:paddingVertical="5dp" />
     </LinearLayout>
 
-    <!-- SLIM STORAGE PERMISSION PILL (Hidden once granted) -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnStoragePerm"
-        android:layout_width="match_parent"
-        android:layout_height="38dp"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
-        android:text="⚡ Fast Storage ON karo (10GB+ Speed)"
-        android:textAllCaps="false"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        app:cornerRadius="12dp"
-        app:backgroundTint="#F59E0B"
-        android:textColor="#0F172A"
-        android:layout_marginBottom="8dp"
-        android:visibility="gone" />
-
-    <!-- BUILT-IN TEXTUREVIEW INLINE VIDEO PLAYER (100% Samsung One UI safe) -->
+    <!-- BUILT-IN TEXTUREVIEW INLINE VIDEO PLAYER -->
     <LinearLayout
         android:id="@+id/inlinePlayerCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:background="@drawable/bg_card"
-        android:padding="8dp"
-        android:layout_marginBottom="8dp"
+        android:padding="10dp"
+        android:layout_marginBottom="10dp"
         android:visibility="gone">
 
         <LinearLayout
@@ -103,7 +102,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Playing Video"
-                android:textColor="#38BDF8"
+                android:textColor="#FAFAFA"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:maxLines="1"
@@ -114,22 +113,22 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="00:00:00 / 00:00:00"
-                android:textColor="#CBD5E1"
+                android:textColor="#A1A1AA"
                 android:textSize="11sp"
                 android:layout_marginEnd="8dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnClosePlayer"
-                android:layout_width="32dp"
+                android:layout_width="30dp"
                 android:layout_height="28dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="✕"
                 android:textSize="11sp"
                 android:padding="0dp"
-                app:cornerRadius="8dp"
-                app:backgroundTint="#24324B"
-                android:textColor="#FFFFFF" />
+                app:cornerRadius="10dp"
+                app:backgroundTint="#272730"
+                android:textColor="#FAFAFA" />
         </LinearLayout>
 
         <FrameLayout
@@ -153,16 +152,16 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPlayerToggle"
-                android:layout_width="40dp"
+                android:layout_width="38dp"
                 android:layout_height="34dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="⏸"
                 android:textSize="12sp"
                 android:padding="0dp"
-                app:cornerRadius="10dp"
-                app:backgroundTint="#38BDF8"
-                android:textColor="#04101C" />
+                app:cornerRadius="17dp"
+                app:backgroundTint="#FFFFFF"
+                android:textColor="#09090B" />
 
             <SeekBar
                 android:id="@+id/seekPlayer"
@@ -181,7 +180,7 @@
                 android:textAllCaps="false"
                 android:textSize="10sp"
                 android:paddingHorizontal="8dp"
-                app:cornerRadius="10dp"
+                app:cornerRadius="99dp"
                 app:backgroundTint="#10B981"
                 android:textColor="#041C13"
                 android:layout_marginStart="4dp"
@@ -197,33 +196,32 @@
                 android:textAllCaps="false"
                 android:textSize="10sp"
                 android:paddingHorizontal="8dp"
-                app:cornerRadius="10dp"
+                app:cornerRadius="99dp"
                 app:backgroundTint="#F59E0B"
-                android:textColor="#0F172A"
+                android:textColor="#09090B"
                 android:layout_marginStart="4dp"
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- MAIN CONTENT WORKSPACE -->
+    <!-- WORKSPACE -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- TAB 1: MERGE (Ultra-Clean Studio Flow) -->
+        <!-- TAB 1: MERGE -->
         <LinearLayout
             android:id="@+id/sectionMerge"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical">
 
-            <!-- Primary Pick Row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:layout_marginBottom="8dp">
+                android:layout_marginBottom="10dp">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAddVideos"
@@ -236,9 +234,9 @@
                     android:textAllCaps="false"
                     android:textSize="15sp"
                     android:textStyle="bold"
-                    app:cornerRadius="16dp"
-                    app:backgroundTint="#38BDF8"
-                    android:textColor="#04101C"
+                    app:cornerRadius="26dp"
+                    app:backgroundTint="#FFFFFF"
+                    android:textColor="#09090B"
                     android:layout_marginEnd="8dp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -250,27 +248,26 @@
                     android:text="Clear"
                     android:textAllCaps="false"
                     android:textSize="13sp"
-                    app:cornerRadius="16dp"
-                    app:backgroundTint="#2A1622"
+                    app:cornerRadius="26dp"
+                    app:backgroundTint="#1B1B22"
                     android:textColor="#FB7185" />
             </LinearLayout>
 
-            <!-- Video Queue Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
                 android:orientation="vertical"
                 android:background="@drawable/bg_card"
-                android:padding="10dp"
-                android:layout_marginBottom="8dp">
+                android:padding="12dp"
+                android:layout_marginBottom="10dp">
 
                 <TextView
                     android:id="@+id/tvStats"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="0 Video  •  0m 00s  •  0 B"
-                    android:textColor="#94A3B8"
+                    android:textColor="#A1A1AA"
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="8dp" />
@@ -291,27 +288,24 @@
                         android:layout_height="wrap_content"
                         android:layout_gravity="center"
                         android:gravity="center"
-                        android:padding="18dp"
-                        android:text="🎬
-
-Upar '+ Add Videos' dabao
+                        android:padding="20dp"
+                        android:text="Upar '+ Add Videos' dabao
 Videos select karo aur niche
 'Merge &amp; Save' dabao!"
-                        android:textColor="#64748B"
-                        android:textSize="15sp"
-                        android:lineSpacingExtra="5dp" />
+                        android:textColor="#71717A"
+                        android:textSize="14sp"
+                        android:lineSpacingExtra="6dp" />
                 </FrameLayout>
             </LinearLayout>
 
-            <!-- Compact Speed + Collapsible Options Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:background="@drawable/bg_card"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="8dp"
-                android:layout_marginBottom="8dp">
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="10dp"
+                android:layout_marginBottom="10dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -324,8 +318,8 @@ Videos select karo aur niche
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="⚡ Super Fast Auto: ON"
-                        android:textColor="#34D399"
+                        android:text="GPU Smart Patch: ON"
+                        android:textColor="#A78BFA"
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
@@ -335,13 +329,13 @@ Videos select karo aur niche
                         android:layout_height="34dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
-                        android:text="⚙️ Options"
+                        android:text="Options"
                         android:textAllCaps="false"
                         android:textSize="12sp"
-                        android:paddingHorizontal="12dp"
-                        app:cornerRadius="10dp"
-                        app:backgroundTint="#1E293B"
-                        android:textColor="#CBD5E1" />
+                        android:paddingHorizontal="14dp"
+                        app:cornerRadius="99dp"
+                        app:backgroundTint="#272730"
+                        android:textColor="#E4E4E7" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -349,7 +343,7 @@ Videos select karo aur niche
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="10dp"
                     android:visibility="gone">
 
                     <EditText
@@ -358,12 +352,12 @@ Videos select karo aur niche
                         android:layout_height="wrap_content"
                         android:hint="File Name (e.g. IMS_Full.mp4)"
                         android:text="IMS_Merged.mp4"
-                        android:textColor="#F8FAFC"
-                        android:textColorHint="#64748B"
+                        android:textColor="#FAFAFA"
+                        android:textColorHint="#71717A"
                         android:background="@drawable/bg_input"
-                        android:padding="10dp"
+                        android:padding="11dp"
                         android:singleLine="true"
-                        android:layout_marginBottom="6dp" />
+                        android:layout_marginBottom="8dp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -373,15 +367,15 @@ Videos select karo aur niche
                         <Spinner
                             android:id="@+id/spMode"
                             android:layout_width="0dp"
-                            android:layout_height="42dp"
+                            android:layout_height="44dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_input"
-                            android:layout_marginEnd="6dp" />
+                            android:layout_marginEnd="8dp" />
 
                         <Spinner
                             android:id="@+id/spResolution"
                             android:layout_width="0dp"
-                            android:layout_height="42dp"
+                            android:layout_height="44dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_input" />
                     </LinearLayout>
@@ -396,14 +390,14 @@ Videos select karo aur niche
                 android:insetBottom="0dp"
                 android:text="Merge &amp; Save Video"
                 android:textAllCaps="false"
-                android:textSize="16sp"
+                android:textSize="15sp"
                 android:textStyle="bold"
-                app:cornerRadius="16dp"
-                app:backgroundTint="#10B981"
-                android:textColor="#041C13" />
+                app:cornerRadius="27dp"
+                app:backgroundTint="#7C3AED"
+                android:textColor="#FFFFFF" />
         </LinearLayout>
 
-        <!-- TAB 2: CUT / TRIM -->
+        <!-- TAB 2: CUT -->
         <ScrollView
             android:id="@+id/sectionCut"
             android:layout_width="match_parent"
@@ -419,12 +413,12 @@ Videos select karo aur niche
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginBottom="8dp">
+                    android:layout_marginBottom="10dp">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPickCutVideo"
                         android:layout_width="0dp"
-                        android:layout_height="50dp"
+                        android:layout_height="52dp"
                         android:layout_weight="1"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
@@ -432,22 +426,22 @@ Videos select karo aur niche
                         android:textAllCaps="false"
                         android:textSize="14sp"
                         android:textStyle="bold"
-                        app:cornerRadius="16dp"
-                        app:backgroundTint="#38BDF8"
-                        android:textColor="#04101C"
-                        android:layout_marginEnd="6dp" />
+                        app:cornerRadius="26dp"
+                        app:backgroundTint="#FFFFFF"
+                        android:textColor="#09090B"
+                        android:layout_marginEnd="8dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPlayCutVideo"
                         android:layout_width="wrap_content"
-                        android:layout_height="50dp"
+                        android:layout_height="52dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:text="▶ Play"
                         android:textAllCaps="false"
-                        app:cornerRadius="16dp"
-                        app:backgroundTint="#1E293B"
-                        android:textColor="#38BDF8"
+                        app:cornerRadius="26dp"
+                        app:backgroundTint="#1B1B22"
+                        android:textColor="#FAFAFA"
                         android:visibility="gone" />
                 </LinearLayout>
 
@@ -456,15 +450,15 @@ Videos select karo aur niche
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:background="@drawable/bg_card"
-                    android:padding="12dp"
-                    android:layout_marginBottom="10dp">
+                    android:padding="14dp"
+                    android:layout_marginBottom="12dp">
 
                     <TextView
                         android:id="@+id/tvCutInfo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Video select karo — upar player me dekh kar Set Start / Set End dabao."
-                        android:textColor="#CBD5E1"
+                        android:textColor="#A1A1AA"
                         android:textSize="13sp"
                         android:layout_marginBottom="12dp" />
 
@@ -485,7 +479,7 @@ Videos select karo aur niche
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Start Time"
-                                android:textColor="#94A3B8"
+                                android:textColor="#71717A"
                                 android:textSize="12sp"
                                 android:layout_marginBottom="4dp" />
 
@@ -494,9 +488,9 @@ Videos select karo aur niche
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:text="00:00:00"
-                                android:textColor="#F8FAFC"
+                                android:textColor="#FAFAFA"
                                 android:background="@drawable/bg_input"
-                                android:padding="11dp"
+                                android:padding="12dp"
                                 android:singleLine="true" />
                         </LinearLayout>
 
@@ -510,7 +504,7 @@ Videos select karo aur niche
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="End Time"
-                                android:textColor="#94A3B8"
+                                android:textColor="#71717A"
                                 android:textSize="12sp"
                                 android:layout_marginBottom="4dp" />
 
@@ -519,9 +513,9 @@ Videos select karo aur niche
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:text="05:00:00"
-                                android:textColor="#F8FAFC"
+                                android:textColor="#FAFAFA"
                                 android:background="@drawable/bg_input"
-                                android:padding="11dp"
+                                android:padding="12dp"
                                 android:singleLine="true" />
                         </LinearLayout>
                     </LinearLayout>
@@ -532,10 +526,10 @@ Videos select karo aur niche
                         android:layout_height="wrap_content"
                         android:text="IMS_Cut.mp4"
                         android:hint="Cut_Part1.mp4"
-                        android:textColor="#F8FAFC"
-                        android:textColorHint="#64748B"
+                        android:textColor="#FAFAFA"
+                        android:textColorHint="#71717A"
                         android:background="@drawable/bg_input"
-                        android:padding="11dp"
+                        android:padding="12dp"
                         android:singleLine="true"
                         android:layout_marginBottom="10dp" />
 
@@ -554,11 +548,11 @@ Videos select karo aur niche
                     android:insetBottom="0dp"
                     android:text="Cut &amp; Save Video"
                     android:textAllCaps="false"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold"
-                    app:cornerRadius="16dp"
-                    app:backgroundTint="#10B981"
-                    android:textColor="#041C13" />
+                    app:cornerRadius="27dp"
+                    app:backgroundTint="#7C3AED"
+                    android:textColor="#FFFFFF" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnPlayCutOutput"
@@ -569,15 +563,15 @@ Videos select karo aur niche
                     android:text="▶ Play Cut Video"
                     android:textAllCaps="false"
                     android:textStyle="bold"
-                    app:cornerRadius="16dp"
-                    app:backgroundTint="#38BDF8"
-                    android:textColor="#04101C"
+                    app:cornerRadius="24dp"
+                    app:backgroundTint="#FFFFFF"
+                    android:textColor="#09090B"
                     android:layout_marginTop="8dp"
                     android:visibility="gone" />
             </LinearLayout>
         </ScrollView>
 
-        <!-- TAB 3: LOGO & TEXT STUDIO -->
+        <!-- TAB 3: LOGO & TEXT -->
         <ScrollView
             android:id="@+id/sectionOverlay"
             android:layout_width="match_parent"
@@ -593,7 +587,7 @@ Videos select karo aur niche
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginBottom="8dp">
+                    android:layout_marginBottom="10dp">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPickOverlayVideo"
@@ -605,9 +599,9 @@ Videos select karo aur niche
                         android:text="+ Video"
                         android:textAllCaps="false"
                         android:textStyle="bold"
-                        app:cornerRadius="14dp"
-                        app:backgroundTint="#38BDF8"
-                        android:textColor="#04101C"
+                        app:cornerRadius="24dp"
+                        app:backgroundTint="#FFFFFF"
+                        android:textColor="#09090B"
                         android:layout_marginEnd="6dp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -618,9 +612,9 @@ Videos select karo aur niche
                         android:insetBottom="0dp"
                         android:padding="0dp"
                         android:text="▶"
-                        app:cornerRadius="14dp"
-                        app:backgroundTint="#1E293B"
-                        android:textColor="#38BDF8"
+                        app:cornerRadius="24dp"
+                        app:backgroundTint="#1B1B22"
+                        android:textColor="#FAFAFA"
                         android:layout_marginEnd="6dp"
                         android:visibility="gone" />
 
@@ -634,9 +628,9 @@ Videos select karo aur niche
                         android:text="+ Upload Logo"
                         android:textAllCaps="false"
                         android:textStyle="bold"
-                        app:cornerRadius="14dp"
-                        app:backgroundTint="#6366F1"
-                        android:textColor="#FFFFFF" />
+                        app:cornerRadius="24dp"
+                        app:backgroundTint="#1B1B22"
+                        android:textColor="#FAFAFA" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -645,14 +639,14 @@ Videos select karo aur niche
                     android:orientation="vertical"
                     android:background="@drawable/bg_card"
                     android:padding="10dp"
-                    android:layout_marginBottom="8dp">
+                    android:layout_marginBottom="10dp">
 
                     <TextView
                         android:id="@+id/tvOverlayInfo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Preview me Logo ya Text ko ungli se drag karke set karo."
-                        android:textColor="#94A3B8"
+                        android:textColor="#A1A1AA"
                         android:textSize="12sp"
                         android:layout_marginBottom="6dp" />
 
@@ -660,24 +654,23 @@ Videos select karo aur niche
                         android:id="@+id/overlayPreview"
                         android:layout_width="match_parent"
                         android:layout_height="190dp"
-                        android:background="#05080F" />
+                        android:background="#050507" />
                 </LinearLayout>
 
-                <!-- Logo Controls Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:background="@drawable/bg_card"
-                    android:padding="10dp"
-                    android:layout_marginBottom="8dp">
+                    android:padding="12dp"
+                    android:layout_marginBottom="10dp">
 
                     <TextView
                         android:id="@+id/tvLogoSizeLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Logo Size: 18%"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#E4E4E7"
                         android:textSize="12sp" />
 
                     <SeekBar
@@ -700,7 +693,7 @@ Videos select karo aur niche
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="Remove Logo BG"
-                            android:textColor="#E2E8F0"
+                            android:textColor="#E4E4E7"
                             android:textSize="12sp" />
 
                         <TextView
@@ -708,7 +701,7 @@ Videos select karo aur niche
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Opacity: 100%"
-                            android:textColor="#CBD5E1"
+                            android:textColor="#A1A1AA"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -720,24 +713,23 @@ Videos select karo aur niche
                         android:progress="90" />
                 </LinearLayout>
 
-                <!-- Text & Style Controls Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:background="@drawable/bg_card"
-                    android:padding="10dp"
-                    android:layout_marginBottom="10dp">
+                    android:padding="12dp"
+                    android:layout_marginBottom="12dp">
 
                     <EditText
                         android:id="@+id/etOverlayText"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="Custom Text likho (Hindi / English)..."
-                        android:textColor="#F8FAFC"
-                        android:textColorHint="#64748B"
+                        android:textColor="#FAFAFA"
+                        android:textColorHint="#71717A"
                         android:background="@drawable/bg_input"
-                        android:padding="10dp"
+                        android:padding="11dp"
                         android:singleLine="true"
                         android:layout_marginBottom="8dp" />
 
@@ -750,7 +742,7 @@ Videos select karo aur niche
                         <Spinner
                             android:id="@+id/spFontStyle"
                             android:layout_width="0dp"
-                            android:layout_height="42dp"
+                            android:layout_height="44dp"
                             android:layout_weight="1.35"
                             android:background="@drawable/bg_input"
                             android:layout_marginEnd="6dp" />
@@ -758,7 +750,7 @@ Videos select karo aur niche
                         <Spinner
                             android:id="@+id/spTextColor"
                             android:layout_width="0dp"
-                            android:layout_height="42dp"
+                            android:layout_height="44dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_input" />
                     </LinearLayout>
@@ -768,7 +760,7 @@ Videos select karo aur niche
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Text Size: 42"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#E4E4E7"
                         android:textSize="12sp" />
 
                     <SeekBar
@@ -783,14 +775,14 @@ Videos select karo aur niche
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Carrom Moving Speed (Sirf Text Par)"
-                        android:textColor="#94A3B8"
+                        android:textColor="#A1A1AA"
                         android:textSize="12sp"
                         android:layout_marginBottom="4dp" />
 
                     <Spinner
                         android:id="@+id/spMoveSpeed"
                         android:layout_width="match_parent"
-                        android:layout_height="42dp"
+                        android:layout_height="44dp"
                         android:background="@drawable/bg_input"
                         android:layout_marginBottom="8dp" />
 
@@ -800,10 +792,10 @@ Videos select karo aur niche
                         android:layout_height="wrap_content"
                         android:text="IMS_Branded.mp4"
                         android:hint="Output File Name"
-                        android:textColor="#F8FAFC"
-                        android:textColorHint="#64748B"
+                        android:textColor="#FAFAFA"
+                        android:textColorHint="#71717A"
                         android:background="@drawable/bg_input"
-                        android:padding="10dp"
+                        android:padding="11dp"
                         android:singleLine="true" />
                 </LinearLayout>
 
@@ -815,15 +807,15 @@ Videos select karo aur niche
                     android:insetBottom="0dp"
                     android:text="Apply Logo / Text &amp; Save"
                     android:textAllCaps="false"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold"
-                    app:cornerRadius="16dp"
-                    app:backgroundTint="#10B981"
-                    android:textColor="#041C13" />
+                    app:cornerRadius="27dp"
+                    app:backgroundTint="#7C3AED"
+                    android:textColor="#FFFFFF" />
             </LinearLayout>
         </ScrollView>
 
-        <!-- TAB 4: MAGIC ERASER / REMOVE LOGO -->
+        <!-- TAB 4: PINCH-TO-ZOOM MAGIC ERASER -->
         <ScrollView
             android:id="@+id/sectionRemoveLogo"
             android:layout_width="match_parent"
@@ -839,7 +831,7 @@ Videos select karo aur niche
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginBottom="8dp">
+                    android:layout_marginBottom="10dp">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPickRmPhoto"
@@ -848,12 +840,12 @@ Videos select karo aur niche
                         android:layout_weight="1"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
-                        android:text="+ Photo (Brush)"
+                        android:text="+ Photo (Zoom Brush)"
                         android:textAllCaps="false"
                         android:textStyle="bold"
-                        app:cornerRadius="14dp"
-                        app:backgroundTint="#8B5CF6"
-                        android:textColor="#FFFFFF"
+                        app:cornerRadius="24dp"
+                        app:backgroundTint="#FFFFFF"
+                        android:textColor="#09090B"
                         android:layout_marginEnd="6dp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -866,9 +858,9 @@ Videos select karo aur niche
                         android:text="+ Video (Box)"
                         android:textAllCaps="false"
                         android:textStyle="bold"
-                        app:cornerRadius="14dp"
-                        app:backgroundTint="#38BDF8"
-                        android:textColor="#04101C"
+                        app:cornerRadius="24dp"
+                        app:backgroundTint="#1B1B22"
+                        android:textColor="#FAFAFA"
                         android:layout_marginEnd="6dp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -879,9 +871,9 @@ Videos select karo aur niche
                         android:insetBottom="0dp"
                         android:padding="0dp"
                         android:text="▶"
-                        app:cornerRadius="14dp"
-                        app:backgroundTint="#1E293B"
-                        android:textColor="#38BDF8"
+                        app:cornerRadius="24dp"
+                        app:backgroundTint="#1B1B22"
+                        android:textColor="#FAFAFA"
                         android:visibility="gone" />
                 </LinearLayout>
 
@@ -891,22 +883,45 @@ Videos select karo aur niche
                     android:orientation="vertical"
                     android:background="@drawable/bg_card"
                     android:padding="10dp"
-                    android:layout_marginBottom="8dp">
+                    android:layout_marginBottom="10dp">
 
-                    <TextView
-                        android:id="@+id/tvRmInfo"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Photo me ungli se sirf us item par paint karo jise hatana hai. Video me Red Box fit karo."
-                        android:textColor="#94A3B8"
-                        android:textSize="12sp"
-                        android:layout_marginBottom="6dp" />
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginBottom="6dp">
+
+                        <TextView
+                            android:id="@+id/tvRmInfo"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Photo me 2 ungli se Zoom/Move karo, 1 ungli se sirf item paint karo!"
+                            android:textColor="#A1A1AA"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnResetZoom"
+                            android:layout_width="wrap_content"
+                            android:layout_height="30dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="1x Reset"
+                            android:textAllCaps="false"
+                            android:textSize="11sp"
+                            android:paddingHorizontal="10dp"
+                            app:cornerRadius="99dp"
+                            app:backgroundTint="#272730"
+                            android:textColor="#FAFAFA"
+                            android:visibility="gone" />
+                    </LinearLayout>
 
                     <com.offline.videomerger.LogoRemoverView
                         android:id="@+id/logoRemoverPreview"
                         android:layout_width="match_parent"
-                        android:layout_height="250dp"
-                        android:background="#05080F" />
+                        android:layout_height="270dp"
+                        android:background="#050507" />
                 </LinearLayout>
 
                 <!-- VIDEO MODE BOX CONTROLS -->
@@ -916,15 +931,15 @@ Videos select karo aur niche
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:background="@drawable/bg_card"
-                    android:padding="10dp"
-                    android:layout_marginBottom="8dp">
+                    android:padding="12dp"
+                    android:layout_marginBottom="10dp">
 
                     <TextView
                         android:id="@+id/tvRmWidthLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Box Width: 10%"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#E4E4E7"
                         android:textSize="12sp" />
 
                     <SeekBar
@@ -940,7 +955,7 @@ Videos select karo aur niche
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Box Height: 10%"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#E4E4E7"
                         android:textSize="12sp" />
 
                     <SeekBar
@@ -951,15 +966,15 @@ Videos select karo aur niche
                         android:progress="6" />
                 </LinearLayout>
 
-                <!-- PHOTO MODE FINGER BRUSH CONTROLS -->
+                <!-- PHOTO MODE PINCH-ZOOM + BRUSH CONTROLS -->
                 <LinearLayout
                     android:id="@+id/panelPhotoBrushControls"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:background="@drawable/bg_card"
-                    android:padding="10dp"
-                    android:layout_marginBottom="8dp"
+                    android:padding="12dp"
+                    android:layout_marginBottom="10dp"
                     android:visibility="gone">
 
                     <TextView
@@ -967,7 +982,7 @@ Videos select karo aur niche
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Brush Size: 32"
-                        android:textColor="#E2E8F0"
+                        android:textColor="#E4E4E7"
                         android:textSize="12sp" />
 
                     <SeekBar
@@ -976,7 +991,7 @@ Videos select karo aur niche
                         android:layout_height="wrap_content"
                         android:max="80"
                         android:progress="22"
-                        android:layout_marginBottom="8dp" />
+                        android:layout_marginBottom="10dp" />
 
                     <LinearLayout
                         android:id="@+id/rowPhotoRmActions"
@@ -991,12 +1006,12 @@ Videos select karo aur niche
                             android:layout_weight="1.35"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
-                            android:text="✨ Erase Painted"
+                            android:text="Erase Painted"
                             android:textAllCaps="false"
                             android:textStyle="bold"
-                            app:cornerRadius="12dp"
-                            app:backgroundTint="#38BDF8"
-                            android:textColor="#04101C"
+                            app:cornerRadius="22dp"
+                            app:backgroundTint="#FFFFFF"
+                            android:textColor="#09090B"
                             android:layout_marginEnd="6dp" />
 
                         <com.google.android.material.button.MaterialButton
@@ -1008,9 +1023,9 @@ Videos select karo aur niche
                             android:insetBottom="0dp"
                             android:text="Clear Paint"
                             android:textAllCaps="false"
-                            app:cornerRadius="12dp"
-                            app:backgroundTint="#24324B"
-                            android:textColor="#F8FAFC"
+                            app:cornerRadius="22dp"
+                            app:backgroundTint="#272730"
+                            android:textColor="#FAFAFA"
                             android:layout_marginEnd="6dp" />
 
                         <com.google.android.material.button.MaterialButton
@@ -1021,9 +1036,9 @@ Videos select karo aur niche
                             android:insetBottom="0dp"
                             android:text="Undo"
                             android:textAllCaps="false"
-                            app:cornerRadius="12dp"
-                            app:backgroundTint="#F59E0B"
-                            android:textColor="#0F172A" />
+                            app:cornerRadius="22dp"
+                            app:backgroundTint="#272730"
+                            android:textColor="#FBBF24" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -1033,10 +1048,10 @@ Videos select karo aur niche
                     android:layout_height="wrap_content"
                     android:text="IMS_Clean"
                     android:hint="Output File Name"
-                    android:textColor="#F8FAFC"
-                    android:textColorHint="#64748B"
+                    android:textColor="#FAFAFA"
+                    android:textColorHint="#71717A"
                     android:background="@drawable/bg_input"
-                    android:padding="11dp"
+                    android:padding="12dp"
                     android:singleLine="true"
                     android:layout_marginBottom="10dp" />
 
@@ -1048,23 +1063,23 @@ Videos select karo aur niche
                     android:insetBottom="0dp"
                     android:text="Save Clean Photo / Video"
                     android:textAllCaps="false"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold"
-                    app:cornerRadius="16dp"
-                    app:backgroundTint="#10B981"
-                    android:textColor="#041C13" />
+                    app:cornerRadius="27dp"
+                    app:backgroundTint="#7C3AED"
+                    android:textColor="#FFFFFF" />
             </LinearLayout>
         </ScrollView>
     </FrameLayout>
 
-    <!-- COMPACT STATUS + PROGRESS BAR CARD -->
+    <!-- SLEEK LIVE STATUS PILL -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:background="@drawable/bg_card_elevated"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="7dp"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="8dp">
 
@@ -1078,7 +1093,7 @@ Videos select karo aur niche
                 android:id="@+id/progressBar"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="0dp"
-                android:layout_height="12dp"
+                android:layout_height="10dp"
                 android:layout_weight="1"
                 android:max="100"
                 android:progress="0"
@@ -1087,13 +1102,13 @@ Videos select karo aur niche
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCancel"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="32dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="Stop"
                 android:textAllCaps="false"
                 android:textSize="12sp"
-                app:cornerRadius="10dp"
+                app:cornerRadius="99dp"
                 app:backgroundTint="#EF4444"
                 android:textColor="#FFFFFF"
                 android:layout_marginStart="8dp"
@@ -1102,16 +1117,16 @@ Videos select karo aur niche
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPlayOutput"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="32dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:text="▶ Play Saved"
+                android:text="▶ Play"
                 android:textAllCaps="false"
                 android:textSize="12sp"
                 android:textStyle="bold"
-                app:cornerRadius="10dp"
-                app:backgroundTint="#38BDF8"
-                android:textColor="#04101C"
+                app:cornerRadius="99dp"
+                app:backgroundTint="#FFFFFF"
+                android:textColor="#09090B"
                 android:layout_marginStart="8dp"
                 android:visibility="gone" />
         </LinearLayout>
@@ -1120,13 +1135,13 @@ Videos select karo aur niche
             android:id="@+id/tvStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="IMS Studio Ready — Video add karo aur shuru ho jao!"
-            android:textColor="#CBD5E1"
+            android:text="IMS Studio Ready — Video add karo aur shuru ho jao."
+            android:textColor="#D4D4D8"
             android:textSize="12sp"
             android:layout_marginTop="2dp" />
     </LinearLayout>
 
-    <!-- FLOATING BOTTOM NAVIGATION DOCK (Thumb-Friendly Modern Studio Bar) -->
+    <!-- FLOATING 2026 PILL BOTTOM DOCK WITH REAL VECTOR ICONS -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -1141,57 +1156,73 @@ Videos select karo aur niche
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:text="🎬 Merge"
+            android:text="Merge"
             android:textAllCaps="false"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold"
-            android:paddingHorizontal="2dp"
-            app:cornerRadius="15dp"
-            android:layout_marginEnd="4dp" />
+            android:paddingHorizontal="4dp"
+            app:icon="@drawable/ic_nav_merge"
+            app:iconSize="16dp"
+            app:iconPadding="4dp"
+            app:iconGravity="textStart"
+            app:cornerRadius="22dp"
+            android:layout_marginEnd="3dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabCut"
             android:layout_width="0dp"
             android:layout_height="44dp"
-            android:layout_weight="0.95"
+            android:layout_weight="0.92"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:text="✂️ Cut"
+            android:text="Cut"
             android:textAllCaps="false"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold"
-            android:paddingHorizontal="2dp"
-            app:cornerRadius="15dp"
-            android:layout_marginEnd="4dp" />
+            android:paddingHorizontal="4dp"
+            app:icon="@drawable/ic_nav_cut"
+            app:iconSize="16dp"
+            app:iconPadding="4dp"
+            app:iconGravity="textStart"
+            app:cornerRadius="22dp"
+            android:layout_marginEnd="3dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabOverlay"
             android:layout_width="0dp"
             android:layout_height="44dp"
-            android:layout_weight="1"
+            android:layout_weight="0.95"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:text="🏷️ Logo"
+            android:text="Logo"
             android:textAllCaps="false"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold"
-            android:paddingHorizontal="2dp"
-            app:cornerRadius="15dp"
-            android:layout_marginEnd="4dp" />
+            android:paddingHorizontal="4dp"
+            app:icon="@drawable/ic_nav_logo"
+            app:iconSize="16dp"
+            app:iconPadding="4dp"
+            app:iconGravity="textStart"
+            app:cornerRadius="22dp"
+            android:layout_marginEnd="3dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabRemoveLogo"
             android:layout_width="0dp"
             android:layout_height="44dp"
-            android:layout_weight="1"
+            android:layout_weight="0.98"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:text="✨ Erase"
+            android:text="Erase"
             android:textAllCaps="false"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold"
-            android:paddingHorizontal="2dp"
-            app:cornerRadius="15dp" />
+            android:paddingHorizontal="4dp"
+            app:icon="@drawable/ic_nav_erase"
+            app:iconSize="16dp"
+            app:iconPadding="4dp"
+            app:iconGravity="textStart"
+            app:cornerRadius="22dp" />
     </LinearLayout>
 
 </LinearLayout>

@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 
 class LogoRemoverView @JvmOverloads constructor(
@@ -19,7 +20,7 @@ class LogoRemoverView @JvmOverloads constructor(
 
     data class BrushStroke(
         val points: MutableList<Pair<Float, Float>> = mutableListOf(),
-        val radiusPxView: Float = 32f
+        val radiusPxView: Float = 16f
     )
 
     data class MaskResult(
@@ -36,11 +37,12 @@ class LogoRemoverView @JvmOverloads constructor(
             invalidate()
         }
 
-    /** True = Photo Finger Brush Magic Eraser; False = Video Tight Red Box */
+    /** True = Photo Pinch-Zoom Finger Brush; False = Video Tight Red Box */
     var brushMode: Boolean = false
         set(value) {
             field = value
             clearMask()
+            resetZoom()
             invalidate()
         }
 
@@ -49,6 +51,14 @@ class LogoRemoverView @JvmOverloads constructor(
             field = value.coerceIn(10f, 95f)
             invalidate()
         }
+
+    var zoomScale: Float = 1f
+        private set
+    private var panX: Float = 0f
+    private var panY: Float = 0f
+    private var wasMultiTouch = false
+    private var prevMidX = 0f
+    private var prevMidY = 0f
 
     // Video Red Box state
     var boxXFrac: Float = 0.84f
@@ -78,13 +88,33 @@ class LogoRemoverView @JvmOverloads constructor(
     private var lastX = 0f
     private var lastY = 0f
 
+    private val scaleDetector = ScaleGestureDetector(
+        context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                if (!brushMode) return false
+                val newScale = (zoomScale * detector.scaleFactor).coerceIn(1f, 6f)
+                zoomScale = newScale
+                if (zoomScale <= 1.02f) {
+                    zoomScale = 1f
+                    panX = 0f
+                    panY = 0f
+                } else {
+                    clampPan()
+                }
+                invalidate()
+                return true
+            }
+        }
+    )
+
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#334155")
+        color = Color.parseColor("#272730")
         style = Paint.Style.STROKE
         strokeWidth = 3f
     }
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#64748B")
+        color = Color.parseColor("#71717A")
         textSize = 26f
         textAlign = Paint.Align.CENTER
     }
@@ -104,19 +134,42 @@ class LogoRemoverView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
     }
     private val brushDrawPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(140, 239, 68, 68)
+        color = Color.argb(145, 244, 63, 94)
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
     private val brushDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(140, 239, 68, 68)
+        color = Color.argb(145, 244, 63, 94)
         style = Paint.Style.FILL
     }
     private val brushCursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         style = Paint.Style.STROKE
         strokeWidth = 3f
+    }
+    private val zoomPillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(190, 9, 9, 11)
+        style = Paint.Style.FILL
+    }
+    private val zoomPillText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#E4E4E7")
+        textSize = 24f
+        textAlign = Paint.Align.CENTER
+    }
+
+    private fun clampPan() {
+        val maxPanX = (width * (zoomScale - 1f)) / 2f + 40f
+        val maxPanY = (height * (zoomScale - 1f)) / 2f + 40f
+        panX = panX.coerceIn(-maxPanX, maxPanX)
+        panY = panY.coerceIn(-maxPanY, maxPanY)
+    }
+
+    fun resetZoom() {
+        zoomScale = 1f
+        panX = 0f
+        panY = 0f
+        invalidate()
     }
 
     fun hasMask(): Boolean = strokes.isNotEmpty()
@@ -152,7 +205,7 @@ class LogoRemoverView @JvmOverloads constructor(
 
         for (s in strokes) {
             if (s.points.isEmpty()) continue
-            val rImg = (s.radiusPxView * scaleToImg).coerceAtLeast(3f)
+            val rImg = (s.radiusPxView * scaleToImg).coerceAtLeast(2.5f)
             val radInt = rImg.toInt() + 2
             pStroke.strokeWidth = rImg * 2f
 
@@ -205,11 +258,14 @@ class LogoRemoverView @JvmOverloads constructor(
         val left = (w - dw) / 2f
         val top = (h - dh) / 2f
         imgRect.set(left, top, left + dw, top + dh)
-        canvas.drawBitmap(bmp, null, imgRect, null)
 
         if (brushMode) {
-            // Draw finger-painted strokes clipped to image bounds
             canvas.save()
+            canvas.translate(w / 2f + panX, h / 2f + panY)
+            canvas.scale(zoomScale, zoomScale)
+            canvas.translate(-w / 2f, -h / 2f)
+
+            canvas.drawBitmap(bmp, null, imgRect, null)
             canvas.clipRect(imgRect)
             for (s in strokes) {
                 if (s.points.isEmpty()) continue
@@ -228,11 +284,18 @@ class LogoRemoverView @JvmOverloads constructor(
                     canvas.drawPath(path, brushDrawPaint)
                 }
             }
-            if (isTouching && touchX >= 0f && touchY >= 0f) {
+            canvas.restore()
+
+            if (isTouching && !wasMultiTouch && touchX >= 0f && touchY >= 0f) {
                 canvas.drawCircle(touchX, touchY, brushSizePx / 2f, brushCursorPaint)
             }
-            canvas.restore()
+            if (zoomScale > 1.05f) {
+                val pill = RectF(16f, 16f, 116f, 54f)
+                canvas.drawRoundRect(pill, 19f, 19f, zoomPillBg)
+                canvas.drawText(String.format("%.1fx", zoomScale), pill.centerX(), pill.centerY() + 8f, zoomPillText)
+            }
         } else {
+            canvas.drawBitmap(bmp, null, imgRect, null)
             val bx = imgRect.left + boxXFrac * imgRect.width()
             val by = imgRect.top + boxYFrac * imgRect.height()
             val bw = boxWFrac * imgRect.width()
@@ -245,41 +308,85 @@ class LogoRemoverView @JvmOverloads constructor(
         }
     }
 
+    private fun screenToImageFrac(sx: Float, sy: Float): Pair<Float, Float> {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val ux = (sx - w / 2f - panX) / zoomScale + w / 2f
+        val uy = (sy - h / 2f - panY) / zoomScale + h / 2f
+        val iw = imgRect.width().coerceAtLeast(1f)
+        val ih = imgRect.height().coerceAtLeast(1f)
+        val fx = ((ux - imgRect.left) / iw).coerceIn(0f, 1f)
+        val fy = ((uy - imgRect.top) / ih).coerceIn(0f, 1f)
+        return fx to fy
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val iw = imgRect.width().coerceAtLeast(1f)
         val ih = imgRect.height().coerceAtLeast(1f)
 
         if (brushMode) {
             if (previewBitmap == null) return false
-            when (event.action) {
+            parent?.requestDisallowInterceptTouchEvent(true)
+            scaleDetector.onTouchEvent(event)
+
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    parent?.requestDisallowInterceptTouchEvent(true)
+                    wasMultiTouch = false
                     isTouching = true
                     touchX = event.x
                     touchY = event.y
-                    val fx = ((event.x - imgRect.left) / iw).coerceIn(0f, 1f)
-                    val fy = ((event.y - imgRect.top) / ih).coerceIn(0f, 1f)
-                    val stroke = BrushStroke(radiusPxView = brushSizePx / 2f)
-                    stroke.points.add(fx to fy)
+                    val pt = screenToImageFrac(event.x, event.y)
+                    val stroke = BrushStroke(radiusPxView = (brushSizePx / 2f) / zoomScale)
+                    stroke.points.add(pt)
                     strokes.add(stroke)
                     activeStroke = stroke
                     invalidate()
                     return true
                 }
 
-                MotionEvent.ACTION_MOVE -> {
-                    touchX = event.x
-                    touchY = event.y
-                    val fx = ((event.x - imgRect.left) / iw).coerceIn(0f, 1f)
-                    val fy = ((event.y - imgRect.top) / ih).coerceIn(0f, 1f)
-                    activeStroke?.points?.add(fx to fy)
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    // User placed 2nd finger -> cancel accidental 1-finger tap dot and switch to Zoom/Pan!
+                    wasMultiTouch = true
+                    val cur = activeStroke
+                    if (cur != null && cur.points.size <= 3) {
+                        strokes.remove(cur)
+                    }
+                    activeStroke = null
+                    if (event.pointerCount >= 2) {
+                        prevMidX = (event.getX(0) + event.getX(1)) / 2f
+                        prevMidY = (event.getY(0) + event.getY(1)) / 2f
+                    }
                     invalidate()
+                    return true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    if (event.pointerCount >= 2) {
+                        wasMultiTouch = true
+                        val midX = (event.getX(0) + event.getX(1)) / 2f
+                        val midY = (event.getY(0) + event.getY(1)) / 2f
+                        panX += (midX - prevMidX)
+                        panY += (midY - prevMidY)
+                        prevMidX = midX
+                        prevMidY = midY
+                        clampPan()
+                        invalidate()
+                        return true
+                    }
+                    if (!wasMultiTouch) {
+                        touchX = event.x
+                        touchY = event.y
+                        val pt = screenToImageFrac(event.x, event.y)
+                        activeStroke?.points?.add(pt)
+                        invalidate()
+                    }
                     return true
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     isTouching = false
                     activeStroke = null
+                    wasMultiTouch = false
                     parent?.requestDisallowInterceptTouchEvent(false)
                     invalidate()
                     return true

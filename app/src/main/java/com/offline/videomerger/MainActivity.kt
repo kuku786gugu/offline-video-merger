@@ -163,6 +163,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnPreviewRmPhoto: Button
     private lateinit var btnClearMask: Button
     private lateinit var btnUndoRmPhoto: Button
+    private lateinit var btnResetZoom: Button
     private lateinit var etRmOutputName: EditText
     private lateinit var btnStartRemoveLogo: Button
 
@@ -305,6 +306,7 @@ class MainActivity : AppCompatActivity() {
                 currentRmPhoto = null
                 rmPhotoHistory.clear()
                 panelPhotoBrushControls.visibility = View.GONE
+                btnResetZoom.visibility = View.GONE
                 panelVideoBoxControls.visibility = View.VISIBLE
                 logoRemoverPreview.brushMode = false
                 selectedRmVideo = item
@@ -333,6 +335,7 @@ class MainActivity : AppCompatActivity() {
                 btnPlayRmVideo.visibility = View.GONE
                 panelVideoBoxControls.visibility = View.GONE
                 panelPhotoBrushControls.visibility = View.VISIBLE
+                btnResetZoom.visibility = View.VISIBLE
                 logoRemoverPreview.brushMode = true
                 logoRemoverPreview.clearMask()
                 btnStartRemoveLogo.text = "Save Clean Photo (Gallery)"
@@ -485,6 +488,7 @@ class MainActivity : AppCompatActivity() {
         btnPreviewRmPhoto = findViewById(R.id.btnPreviewRmPhoto)
         btnClearMask = findViewById(R.id.btnClearMask)
         btnUndoRmPhoto = findViewById(R.id.btnUndoRmPhoto)
+        btnResetZoom = findViewById(R.id.btnResetZoom)
         etRmOutputName = findViewById(R.id.etRmOutputName)
         btnStartRemoveLogo = findViewById(R.id.btnStartRemoveLogo)
 
@@ -570,12 +574,12 @@ class MainActivity : AppCompatActivity() {
         btnToggleMergeSettings.setOnClickListener {
             val showing = panelMergeAdvanced.visibility == View.VISIBLE
             panelMergeAdvanced.visibility = if (showing) View.GONE else View.VISIBLE
-            btnToggleMergeSettings.text = if (showing) "⚙️ Options" else "▲ Hide"
+            btnToggleMergeSettings.text = if (showing) "Options" else "Hide"
         }
         spMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
                 tvFastBadge.text = when (pos) {
-                    0 -> "⚡ Super Fast Mode: ON (Auto)"
+                    0 -> "GPU Smart Patch: ON"
                     1 -> "⚡ Instant Fast Copy (0% Loss)"
                     else -> "🔧 Universal Mode (Slow, All Formats)"
                 }
@@ -778,6 +782,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        btnResetZoom.setOnClickListener { logoRemoverPreview.resetZoom() }
+
         btnClearMask.setOnClickListener {
             logoRemoverPreview.clearMask()
             tvStatus.text = "Red paint clear ho gaya. Dobara ungli se paint karo."
@@ -830,20 +836,31 @@ class MainActivity : AppCompatActivity() {
 
     private fun switchTab(idx: Int) {
         activeTab = idx
-        sectionMerge.visibility = if (idx == 0) View.VISIBLE else View.GONE
-        sectionCut.visibility = if (idx == 1) View.VISIBLE else View.GONE
-        sectionOverlay.visibility = if (idx == 2) View.VISIBLE else View.GONE
-        sectionRemoveLogo.visibility = if (idx == 3) View.VISIBLE else View.GONE
+        val sections = listOf(sectionMerge, sectionCut, sectionOverlay, sectionRemoveLogo)
+        sections.forEachIndexed { i, v ->
+            if (i == idx) {
+                v.alpha = 0f
+                v.visibility = View.VISIBLE
+                v.animate().alpha(1f).setDuration(160L).start()
+            } else {
+                v.visibility = View.GONE
+            }
+        }
 
         btnSetCutStart.visibility = if (idx == 1 && inlinePlayerCard.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         btnSetCutEnd.visibility = if (idx == 1 && inlinePlayerCard.visibility == View.VISIBLE) View.VISIBLE else View.GONE
 
         val tabs = listOf(btnTabMerge, btnTabCut, btnTabOverlay, btnTabRemoveLogo)
         tabs.forEachIndexed { i, b ->
+            val active = (i == idx)
             b.backgroundTintList = android.content.res.ColorStateList.valueOf(
-                if (i == idx) Color.parseColor("#38BDF8") else Color.parseColor("#111827")
+                if (active) Color.parseColor("#FFFFFF") else Color.parseColor("#121217")
             )
-            b.setTextColor(if (i == idx) Color.parseColor("#04101C") else Color.parseColor("#94A3B8"))
+            val fg = if (active) Color.parseColor("#09090B") else Color.parseColor("#71717A")
+            b.setTextColor(fg)
+            if (b is com.google.android.material.button.MaterialButton) {
+                b.iconTint = android.content.res.ColorStateList.valueOf(fg)
+            }
         }
     }
 

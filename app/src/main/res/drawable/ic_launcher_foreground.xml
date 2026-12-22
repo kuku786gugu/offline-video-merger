@@ -4,18 +4,22 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer sleek diamond ring -->
+    <!-- Sleek circular ring -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#38BDF8"
-        android:strokeWidth="4.5"
-        android:pathData="M54,18 L86,54 L54,90 L22,54 Z" />
-    <!-- Play accent inside -->
+        android:strokeColor="#8B5CF6"
+        android:strokeWidth="3.5"
+        android:pathData="M54,18 A36,36 0 1,1 53.9,18 Z" />
+    <!-- I (Flame Orange) -->
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M29,39 L36,39 L36,69 L29,69 Z" />
+    <!-- M (Metallic Silver) -->
+    <path
+        android:fillColor="#F4F4F5"
+        android:pathData="M41,69 L41,39 L47,39 L54,53 L61,39 L67,39 L67,69 L61,69 L61,50 L54,63 L47,50 L47,69 Z" />
+    <!-- S (Emerald Green) -->
     <path
         android:fillColor="#10B981"
-        android:pathData="M45,38 L72,54 L45,70 Z" />
-    <!-- Spark dot -->
-    <path
-        android:fillColor="#FBBF24"
-        android:pathData="M54,26 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+        android:pathData="M72,44 C72,40 75,39 80,39 L85,39 L85,44 L78,44 L78,51 L83,51 C86,51 87,53 87,57 L87,64 C87,67 85,69 80,69 L72,69 L72,64 L81,64 L81,56 L76,56 C73,56 72,54 72,50 Z" />
 </vector>

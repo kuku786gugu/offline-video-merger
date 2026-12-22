@@ -445,6 +445,141 @@ class MergeService : Service() {
             }
         }
 
+        // TIER 1.5: HARDWARE GPU SMART PATCH MERGE!
+        // When merging a long H.264 video (e.g. 35m 1080p) + short mismatched clip (e.g. 10s 720p),
+        // ONLY transcodes the short mismatched clip on Samsung's Hardware GPU (2-3 sec), then Fast-Copy merges!
+        if (mode != "universal" && resolution == "match" && items.size >= 2) {
+            val dominant = items.maxByOrNull { it.durationSec }
+            if (dominant != null && normVideoCodec(dominant.vCodec) == "h264" && dominant.width > 0 && dominant.height > 0) {
+                val targetW = dominant.width and -2
+                val targetH = dominant.height and -2
+                val mismatchedIndices = items.indices.filter { i ->
+                    val it = items[i]
+                    normVideoCodec(it.vCodec) != "h264" || it.width != targetW || it.height != targetH
+                }
+                val mismatchedDur = mismatchedIndices.sumOf { items[it].durationSec.coerceAtLeast(1.0) }
+                val totalDurSec = items.sumOf { it.durationSec.coerceAtLeast(1.0) }
+                // Run Smart Patch if at least 1 clip matches dominant AND mismatched clips are <= 60% of total
+                if (mismatchedIndices.isNotEmpty() && mismatchedIndices.size < items.size && mismatchedDur <= totalDurSec * 0.65) {
+                    val startTimeMs = System.currentTimeMillis()
+                    val tempPatchedFiles = mutableListOf<File>()
+                    var outUri: Uri? = null
+                    var outFile: File? = null
+                    var pfd: ParcelFileDescriptor? = null
+                    var patchSuccess = false
+                    try {
+                        val patchedItems = items.toMutableList()
+                        for ((stepIdx, clipIdx) in mismatchedIndices.withIndex()) {
+                            if (cancelled) throw InterruptedException("Cancelled")
+                            val clip = items[clipIdx]
+                            val tempOut = File(cacheDir, "gpu_patch_${System.currentTimeMillis()}_$clipIdx.mp4")
+                            tempPatchedFiles.add(tempOut)
+                            MergeState.update(
+                                MergeStatus(
+                                    running = true,
+                                    progress = 5,
+                                    jobType = "merge",
+                                    message = "GPU Smart Patch (${stepIdx + 1}/${mismatchedIndices.size}): ${clip.name} -> ${targetW}x${targetH}..."
+                                )
+                            )
+                            HardwareGpuTranscoder.transcodeToMatch(
+                                context = this,
+                                inputUri = clip.uri,
+                                targetW = targetW,
+                                targetH = targetH,
+                                outputFile = tempOut,
+                                isCancelled = { cancelled },
+                                onProgress = { pct ->
+                                    val uiPct = (5 + (pct * 35) / 100).coerceIn(5, 40)
+                                    MergeState.update(
+                                        MergeStatus(
+                                            running = true,
+                                            progress = uiPct,
+                                            jobType = "merge",
+                                            message = "GPU Smart Patch: $pct% (${clip.name})..."
+                                        )
+                                    )
+                                }
+                            )
+                            patchedItems[clipIdx] = clip.copy(
+                                uriString = Uri.fromFile(tempOut).toString(),
+                                realPath = tempOut.absolutePath,
+                                width = targetW,
+                                height = targetH,
+                                vCodec = "h264",
+                                aCodec = "aac"
+                            )
+                        }
+
+                        // Now Fast-Copy merge the untouched long video + GPU-patched short clip!
+                        val target = createMuxerPublicTarget(outName)
+                        outUri = target.first
+                        outFile = target.second
+                        pfd = target.third
+
+                        MergeState.update(
+                            MergeStatus(
+                                running = true,
+                                progress = 42,
+                                jobType = "merge",
+                                message = "Fast Copy joda ja raha hai (0% Loss)..."
+                            )
+                        )
+                        FastMp4Merger.merge(
+                            context = this,
+                            items = patchedItems,
+                            outputPath = outFile?.absolutePath,
+                            outputFd = pfd?.fileDescriptor,
+                            isCancelled = { cancelled },
+                            onProgress = { pct, curMs, totMs ->
+                                val uiPct = (42 + (pct * 57) / 100).coerceIn(42, 99)
+                                val msg = "GPU Smart Merge: $uiPct% • ${FormatUtils.formatDuration(curMs / 1000.0)} / ${FormatUtils.formatDuration(totMs / 1000.0)}"
+                                MergeState.update(MergeStatus(running = true, progress = uiPct, jobType = "merge", message = msg))
+                                updateNotifSafely(msg, uiPct)
+                            }
+                        )
+                        try { pfd?.close() } catch (_: Exception) {}
+                        pfd = null
+                        finalizeOutput(outUri, outFile, failed = false)
+                        releaseWakeLock()
+                        val secs = (System.currentTimeMillis() - startTimeMs) / 1000
+                        val savedName = outFile?.name ?: outName
+                        MergeState.update(
+                            MergeStatus(
+                                running = false,
+                                progress = 100,
+                                isDone = true,
+                                jobType = "merge",
+                                outputUri = outUri?.toString(),
+                                outputPath = outFile?.absolutePath,
+                                outputName = savedName,
+                                message = "Saved! Gallery & Movies/MergedVideos/$savedName (${secs}s GPU Smart Merge!)"
+                            )
+                        )
+                        patchSuccess = true
+                    } catch (e: InterruptedException) {
+                        try { pfd?.close() } catch (_: Exception) {}
+                        finalizeOutput(outUri, outFile, failed = true)
+                        releaseWakeLock()
+                        MergeState.update(MergeStatus(running = false, progress = 0, message = "Merge cancel kar diya gaya."))
+                        tempPatchedFiles.forEach { it.delete() }
+                        stopSelf()
+                        return
+                    } catch (_: Exception) {
+                        try { pfd?.close() } catch (_: Exception) {}
+                        finalizeOutput(outUri, outFile, failed = true)
+                        // Cleanly fall through to Tier 2 / Tier 3 if GPU patch had an edge-case mismatch
+                    } finally {
+                        tempPatchedFiles.forEach { it.delete() }
+                    }
+                    if (patchSuccess) {
+                        stopSelf()
+                        return
+                    }
+                }
+            }
+        }
+
         val totalDurationMs = (items.sumOf { it.durationSec.coerceAtLeast(0.0) } * 1000.0).toLong()
 
         // TIER 2: Turbo Video-Copy + Audio-Fix (10x-20x faster than Universal, 0% video loss!)

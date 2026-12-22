@@ -11,8 +11,8 @@ android {
         applicationId = "com.offline.videomerger"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "12.0"
+        versionCode = 13
+        versionName = "13.0"
     }
 
     buildTypes {
@@ -45,5 +45,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
+    // Samsung Hardware GPU Video Engine (Media3 Transformer)
+    implementation("androidx.media3:media3-transformer:1.4.1")
+    implementation("androidx.media3:media3-effect:1.4.1")
+    implementation("androidx.media3:media3-common:1.4.1")
+
+    // Offline FFmpeg engine for overlays, audio & universal fallback
     implementation("com.mrljdx:ffmpeg-kit-full:6.1.2")
 }

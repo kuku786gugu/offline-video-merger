@@ -33,7 +33,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="video.mp4"
-            android:textColor="#F8FAFC"
+            android:textColor="#FAFAFA"
             android:textSize="13sp"
             android:textStyle="bold"
             android:maxLines="1"
@@ -44,7 +44,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="10m 00s • 1920x1080 • 120 MB"
-            android:textColor="#94A3B8"
+            android:textColor="#A1A1AA"
             android:textSize="11sp"
             android:layout_marginTop="2dp" />
     </LinearLayout>
@@ -58,9 +58,9 @@
         android:insetTop="0dp"
         android:insetBottom="0dp"
         android:padding="0dp"
-        app:cornerRadius="12dp"
-        app:backgroundTint="#0EA5E9"
-        android:textColor="#04101C"
+        app:cornerRadius="18dp"
+        app:backgroundTint="#FFFFFF"
+        android:textColor="#09090B"
         android:layout_marginEnd="4dp" />
 
     <com.google.android.material.button.MaterialButton
@@ -72,9 +72,9 @@
         android:insetTop="0dp"
         android:insetBottom="0dp"
         android:padding="0dp"
-        app:cornerRadius="10dp"
-        app:backgroundTint="#24324B"
-        android:textColor="#E2E8F0"
+        app:cornerRadius="12dp"
+        app:backgroundTint="#272730"
+        android:textColor="#E4E4E7"
         android:layout_marginEnd="3dp" />
 
     <com.google.android.material.button.MaterialButton
@@ -86,9 +86,9 @@
         android:insetTop="0dp"
         android:insetBottom="0dp"
         android:padding="0dp"
-        app:cornerRadius="10dp"
-        app:backgroundTint="#24324B"
-        android:textColor="#E2E8F0"
+        app:cornerRadius="12dp"
+        app:backgroundTint="#272730"
+        android:textColor="#E4E4E7"
         android:layout_marginEnd="4dp" />
 
     <com.google.android.material.button.MaterialButton
@@ -100,7 +100,7 @@
         android:insetTop="0dp"
         android:insetBottom="0dp"
         android:padding="0dp"
-        app:cornerRadius="10dp"
-        app:backgroundTint="#3B1D2A"
+        app:cornerRadius="12dp"
+        app:backgroundTint="#2A141A"
         android:textColor="#FB7185" />
 </LinearLayout>
