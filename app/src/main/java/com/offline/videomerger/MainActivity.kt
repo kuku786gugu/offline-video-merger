@@ -570,7 +570,7 @@ class MainActivity : AppCompatActivity() {
         btnToggleMergeSettings.setOnClickListener {
             val showing = panelMergeAdvanced.visibility == View.VISIBLE
             panelMergeAdvanced.visibility = if (showing) View.GONE else View.VISIBLE
-            btnToggleMergeSettings.text = if (showing) "⚙️ Settings" else "▲ Hide"
+            btnToggleMergeSettings.text = if (showing) "⚙️ Options" else "▲ Hide"
         }
         spMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
@@ -840,8 +840,10 @@ class MainActivity : AppCompatActivity() {
 
         val tabs = listOf(btnTabMerge, btnTabCut, btnTabOverlay, btnTabRemoveLogo)
         tabs.forEachIndexed { i, b ->
-            b.setBackgroundColor(if (i == idx) Color.parseColor("#38BDF8") else Color.parseColor("#1E293B"))
-            b.setTextColor(if (i == idx) Color.parseColor("#0F172A") else Color.parseColor("#CBD5E1"))
+            b.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                if (i == idx) Color.parseColor("#38BDF8") else Color.parseColor("#111827")
+            )
+            b.setTextColor(if (i == idx) Color.parseColor("#04101C") else Color.parseColor("#94A3B8"))
         }
     }
 

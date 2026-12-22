@@ -1,30 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:background="#1E293B"
-    android:padding="8dp"
-    android:layout_marginBottom="6dp">
+    android:background="@drawable/bg_card_elevated"
+    android:padding="10dp"
+    android:layout_marginBottom="8dp">
 
     <TextView
         android:id="@+id/tvIndex"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
         android:gravity="center"
         android:text="1"
-        android:textColor="#0F172A"
+        android:textColor="#FFFFFF"
         android:textSize="12sp"
         android:textStyle="bold"
-        android:background="#38BDF8"
-        android:layout_marginEnd="8dp" />
+        android:background="@drawable/bg_badge_num"
+        android:layout_marginEnd="10dp" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:layout_marginEnd="6dp">
 
         <TextView
             android:id="@+id/tvName"
@@ -43,42 +45,62 @@
             android:layout_height="wrap_content"
             android:text="10m 00s • 1920x1080 • 120 MB"
             android:textColor="#94A3B8"
-            android:textSize="11sp" />
+            android:textSize="11sp"
+            android:layout_marginTop="2dp" />
     </LinearLayout>
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnPlay"
         android:layout_width="36dp"
         android:layout_height="36dp"
         android:text="▶"
-        android:textSize="12sp"
+        android:textSize="11sp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:padding="0dp"
-        android:backgroundTint="#0EA5E9"
-        android:textColor="#0F172A"
+        app:cornerRadius="12dp"
+        app:backgroundTint="#0EA5E9"
+        android:textColor="#04101C"
         android:layout_marginEnd="4dp" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnUp"
-        android:layout_width="34dp"
+        android:layout_width="32dp"
         android:layout_height="36dp"
         android:text="↑"
+        android:textSize="13sp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:padding="0dp"
+        app:cornerRadius="10dp"
+        app:backgroundTint="#24324B"
+        android:textColor="#E2E8F0"
         android:layout_marginEnd="3dp" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnDown"
-        android:layout_width="34dp"
+        android:layout_width="32dp"
         android:layout_height="36dp"
         android:text="↓"
+        android:textSize="13sp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:padding="0dp"
-        android:layout_marginEnd="3dp" />
+        app:cornerRadius="10dp"
+        app:backgroundTint="#24324B"
+        android:textColor="#E2E8F0"
+        android:layout_marginEnd="4dp" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnRemove"
         android:layout_width="34dp"
         android:layout_height="36dp"
         android:text="✕"
+        android:textSize="12sp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:padding="0dp"
-        android:backgroundTint="#EF4444"
-        android:textColor="#FFFFFF" />
+        app:cornerRadius="10dp"
+        app:backgroundTint="#3B1D2A"
+        android:textColor="#FB7185" />
 </LinearLayout>

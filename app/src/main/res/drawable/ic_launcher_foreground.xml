@@ -4,7 +4,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Outer sleek diamond ring -->
     <path
-        android:fillColor="#38BDF8"
-        android:pathData="M34,30 L78,54 L34,78 Z" />
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="4.5"
+        android:pathData="M54,18 L86,54 L54,90 L22,54 Z" />
+    <!-- Play accent inside -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M45,38 L72,54 L45,70 Z" />
+    <!-- Spark dot -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M54,26 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
 </vector>

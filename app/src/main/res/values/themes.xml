@@ -2,10 +2,10 @@
 <resources>
     <style name="Theme.OfflineVideoMerger" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">#38BDF8</item>
-        <item name="colorOnPrimary">#0F172A</item>
-        <item name="colorSecondary">#22C55E</item>
-        <item name="android:statusBarColor">#0F172A</item>
-        <item name="android:navigationBarColor">#0F172A</item>
-        <item name="android:windowBackground">#0F172A</item>
+        <item name="colorOnPrimary">#04101C</item>
+        <item name="colorSecondary">#10B981</item>
+        <item name="android:statusBarColor">#080C14</item>
+        <item name="android:navigationBarColor">#080C14</item>
+        <item name="android:windowBackground">#080C14</item>
     </style>
 </resources>
