@@ -2,22 +2,33 @@ package com.offline.videomerger
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import kotlin.math.abs
 
 /**
- * Precision Magic Eraser Inpainting for Photos (v9):
- * - Supports arbitrary finger-painted masks so ONLY painted pixels are modified (0% damage to rest of photo).
- * - Uses Inward Ring-by-Ring 8-Neighbor Weighted Boundary Fill followed by 36 iterations of
- *   Harmonic Laplace Diffusion strictly inside the painted mask.
+ * Texture-Aware Magic Eraser Inpainting (v14):
+ * - Modifies ONLY masked pixels (0% damage to unpainted pixels).
+ * - Step 1: Inward ring-by-ring weighted boundary fill.
+ * - Step 2: Adjustable Harmonic Laplace Diffusion (controlled by blendPercent 0..100).
+ * - Step 3: Micro-Texture / Grain synthesis sampled from the surrounding clean ring so the erased
+ *   region matches real surrounding photo texture instead of leaving a flat blurry smudge ("daag").
  */
 object PhotoLogoRemover {
 
-    fun removeMaskedPixels(src: Bitmap, maskBitmap: Bitmap, minX: Int, minY: Int, maxX: Int, maxY: Int): Bitmap {
+    fun removeMaskedPixels(
+        src: Bitmap,
+        maskBitmap: Bitmap,
+        minX: Int,
+        minY: Int,
+        maxX: Int,
+        maxY: Int,
+        blendPercent: Int = 50
+    ): Bitmap {
         val out = src.copy(Bitmap.Config.ARGB_8888, true)
         out.setHasAlpha(true)
         val imgW = out.width
         val imgH = out.height
 
-        val pad = 3
+        val pad = 5
         val rx0 = (minX - pad).coerceAtLeast(0)
         val ry0 = (minY - pad).coerceAtLeast(0)
         val rx1 = (maxX + pad + 1).coerceAtMost(imgW)
@@ -54,7 +65,27 @@ object PhotoLogoRemover {
 
         if (maskedCount == 0) return out
 
-        // Step 1: Inward ring-by-ring boundary fill strictly along the organic painted shape
+        // Collect clean boundary micro-texture (high-frequency grain) from pixels just outside mask
+        val grainSamples = ArrayList<Float>(512)
+        for (y in 1 until rh - 1) {
+            val rowOff = y * rw
+            for (x in 1 until rw - 1) {
+                val idx = rowOff + x
+                if (inMask[idx]) continue
+                if (inMask[idx - 1] || inMask[idx + 1] || inMask[idx - rw] || inMask[idx + rw]) {
+                    val luma = 0.299f * rArr[idx] + 0.587f * gArr[idx] + 0.114f * bArr[idx]
+                    val avgNeighbors = (
+                        (0.299f * rArr[idx - 1] + 0.587f * gArr[idx - 1] + 0.114f * bArr[idx - 1]) +
+                            (0.299f * rArr[idx + 1] + 0.587f * gArr[idx + 1] + 0.114f * bArr[idx + 1]) +
+                            (0.299f * rArr[idx - rw] + 0.587f * gArr[idx - rw] + 0.114f * bArr[idx - rw]) +
+                            (0.299f * rArr[idx + rw] + 0.587f * gArr[idx + rw] + 0.114f * bArr[idx + rw])
+                        ) * 0.25f
+                    grainSamples.add((luma - avgNeighbors).coerceIn(-18f, 18f))
+                }
+            }
+        }
+
+        // Step 1: Inward ring-by-ring 8-neighbor weighted boundary fill
         val maxRings = (rw + rh)
         for (ring in 0 until maxRings) {
             val newlyKnown = mutableListOf<Int>()
@@ -94,8 +125,10 @@ object PhotoLogoRemover {
             for (idx in newlyKnown) known[idx] = true
         }
 
-        // Step 2: 36 iterations of Gauss-Seidel Harmonic Laplace diffusion strictly on painted pixels
-        for (iter in 0 until 36) {
+        // Step 2: Adjustable Harmonic Laplace Diffusion (14..64 iterations based on blendPercent)
+        val clampedBlend = blendPercent.coerceIn(0, 100)
+        val iters = 14 + (clampedBlend * 50) / 100
+        for (iter in 0 until iters) {
             for (y in 1 until rh - 1) {
                 val rowOff = y * rw
                 for (x in 1 until rw - 1) {
@@ -112,14 +145,22 @@ object PhotoLogoRemover {
             }
         }
 
-        // Write back ONLY masked pixels — unpainted pixels remain 100% untouched!
+        // Step 3: Subtle Micro-Texture Transfer (eliminates flat blurry 'daag' look!)
+        val grainWeight = ((100 - clampedBlend * 0.55f) / 100f).coerceIn(0.25f, 0.85f)
+        val hasGrain = grainSamples.size >= 8
+        var hash = 1337
         for (i in 0 until rw * rh) {
             if (!inMask[i]) continue
+            var delta = 0f
+            if (hasGrain) {
+                hash = (hash * 1103515245 + 12345) and 0x7FFFFFFF
+                delta = grainSamples[hash % grainSamples.size] * grainWeight * 0.65f
+            }
             pixels[i] = Color.argb(
                 origAlpha[i].coerceAtLeast(255),
-                rArr[i].toInt().coerceIn(0, 255),
-                gArr[i].toInt().coerceIn(0, 255),
-                bArr[i].toInt().coerceIn(0, 255)
+                (rArr[i] + delta).toInt().coerceIn(0, 255),
+                (gArr[i] + delta).toInt().coerceIn(0, 255),
+                (bArr[i] + delta).toInt().coerceIn(0, 255)
             )
         }
 

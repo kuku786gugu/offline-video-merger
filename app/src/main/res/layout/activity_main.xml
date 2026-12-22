@@ -20,7 +20,7 @@
         <ImageView
             android:layout_width="38dp"
             android:layout_height="38dp"
-            android:src="@drawable/ic_launcher_foreground"
+            android:src="@drawable/ims_brand_logo"
             android:background="@drawable/bg_card_elevated"
             android:padding="2dp"
             android:contentDescription="IMS Logo"
@@ -69,7 +69,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="GPU • v13"
+            android:text="PRO • v14"
             android:textColor="#C4B5FD"
             android:textSize="11sp"
             android:textStyle="bold"
@@ -966,7 +966,7 @@ Videos select karo aur niche
                         android:progress="6" />
                 </LinearLayout>
 
-                <!-- PHOTO MODE PINCH-ZOOM + BRUSH CONTROLS -->
+                <!-- PHOTO MODE: 1-TAP SMART SELECT + BRUSH + BLEND/BLUR SLIDER -->
                 <LinearLayout
                     android:id="@+id/panelPhotoBrushControls"
                     android:layout_width="match_parent"
@@ -977,11 +977,49 @@ Videos select karo aur niche
                     android:layout_marginBottom="10dp"
                     android:visibility="gone">
 
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="8dp">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnModeWand"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="1-Tap Smart Select"
+                            android:textAllCaps="false"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            app:cornerRadius="19dp"
+                            app:backgroundTint="#7C3AED"
+                            android:textColor="#FFFFFF"
+                            android:layout_marginEnd="6dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnModeBrush"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Finger Brush"
+                            android:textAllCaps="false"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            app:cornerRadius="19dp"
+                            app:backgroundTint="#272730"
+                            android:textColor="#A1A1AA" />
+                    </LinearLayout>
+
                     <TextView
                         android:id="@+id/tvBrushSizeLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Brush Size: 32"
+                        android:text="Brush / Smart Range: 32"
                         android:textColor="#E4E4E7"
                         android:textSize="12sp" />
 
@@ -991,6 +1029,22 @@ Videos select karo aur niche
                         android:layout_height="wrap_content"
                         android:max="80"
                         android:progress="22"
+                        android:layout_marginBottom="6dp" />
+
+                    <TextView
+                        android:id="@+id/tvBlurStrengthLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Auto Blend / Blur: 50%"
+                        android:textColor="#E4E4E7"
+                        android:textSize="12sp" />
+
+                    <SeekBar
+                        android:id="@+id/seekBlurStrength"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:max="100"
+                        android:progress="50"
                         android:layout_marginBottom="10dp" />
 
                     <LinearLayout

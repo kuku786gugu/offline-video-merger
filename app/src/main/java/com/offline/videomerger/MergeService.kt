@@ -467,8 +467,8 @@ class MergeService : Service() {
                     var outFile: File? = null
                     var pfd: ParcelFileDescriptor? = null
                     var patchSuccess = false
+                    val patchedItems = items.toMutableList()
                     try {
-                        val patchedItems = items.toMutableList()
                         for ((stepIdx, clipIdx) in mismatchedIndices.withIndex()) {
                             if (cancelled) throw InterruptedException("Cancelled")
                             val clip = items[clipIdx]
@@ -568,7 +568,44 @@ class MergeService : Service() {
                     } catch (_: Exception) {
                         try { pfd?.close() } catch (_: Exception) {}
                         finalizeOutput(outUri, outFile, failed = true)
-                        // Cleanly fall through to Tier 2 / Tier 3 if GPU patch had an edge-case mismatch
+                        // If FastMp4Merger rejected only due to audio rate mismatch, try FFmpeg Video-Copy (-c:v copy)!
+                        val allReadable = patchedItems.all {
+                            val rp = it.realPath ?: PathResolver.resolveRealPath(this, it.uri)
+                            rp != null && File(rp).canRead()
+                        }
+                        if (allReadable && !cancelled) {
+                            val listFile = File(cacheDir, "smart_concat_${System.currentTimeMillis()}.txt")
+                            try {
+                                val sb = StringBuilder()
+                                for (pi in patchedItems) {
+                                    val rp = pi.realPath ?: PathResolver.resolveRealPath(this, pi.uri)!!
+                                    sb.append("file '").append(rp.replace("'", "'\\''")).append("'\n")
+                                }
+                                listFile.writeText(sb.toString())
+                                val (cUri, cFile, outTarget) = createOutputDestination(outName)
+                                val totMs = (patchedItems.sumOf { it.durationSec.coerceAtLeast(0.0) } * 1000.0).toLong()
+                                val vCopyArgs = listOf(
+                                    "-y", "-loglevel", "error",
+                                    "-f", "concat", "-safe", "0", "-i", listFile.absolutePath,
+                                    "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k",
+                                    "-movflags", "+faststart", "-f", "mp4", outTarget
+                                )
+                                executeFfmpeg(
+                                    args = vCopyArgs,
+                                    modeLabel = "GPU Smart Video-Copy",
+                                    jobType = "merge",
+                                    totalDurationMs = totMs,
+                                    outName = outName,
+                                    outUri = cUri,
+                                    outFile = cFile,
+                                    tempFiles = tempPatchedFiles + listFile,
+                                    hintOnFail = ""
+                                )
+                                return
+                            } catch (_: Exception) {
+                                listFile.delete()
+                            }
+                        }
                     } finally {
                         tempPatchedFiles.forEach { it.delete() }
                     }

@@ -164,6 +164,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnClearMask: Button
     private lateinit var btnUndoRmPhoto: Button
     private lateinit var btnResetZoom: Button
+    private lateinit var btnModeWand: Button
+    private lateinit var btnModeBrush: Button
+    private lateinit var tvBlurStrengthLabel: TextView
+    private lateinit var seekBlurStrength: SeekBar
     private lateinit var etRmOutputName: EditText
     private lateinit var btnStartRemoveLogo: Button
 
@@ -489,6 +493,10 @@ class MainActivity : AppCompatActivity() {
         btnClearMask = findViewById(R.id.btnClearMask)
         btnUndoRmPhoto = findViewById(R.id.btnUndoRmPhoto)
         btnResetZoom = findViewById(R.id.btnResetZoom)
+        btnModeWand = findViewById(R.id.btnModeWand)
+        btnModeBrush = findViewById(R.id.btnModeBrush)
+        tvBlurStrengthLabel = findViewById(R.id.tvBlurStrengthLabel)
+        seekBlurStrength = findViewById(R.id.seekBlurStrength)
         etRmOutputName = findViewById(R.id.etRmOutputName)
         btnStartRemoveLogo = findViewById(R.id.btnStartRemoveLogo)
 
@@ -685,12 +693,38 @@ class MainActivity : AppCompatActivity() {
         seekBrushSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 val sz = progress + 10
-                tvBrushSizeLabel.text = "Brush Size: $sz"
+                tvBrushSizeLabel.text = "Brush / Smart Range: $sz"
                 logoRemoverPreview.brushSizePx = sz.toFloat()
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
+
+        seekBlurStrength.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                tvBlurStrengthLabel.text = "Auto Blend / Blur: $progress%"
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        btnModeWand.setOnClickListener {
+            logoRemoverPreview.smartWandMode = true
+            btnModeWand.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#7C3AED"))
+            btnModeWand.setTextColor(Color.WHITE)
+            btnModeBrush.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#272730"))
+            btnModeBrush.setTextColor(Color.parseColor("#A1A1AA"))
+            tvStatus.text = "1-Tap Smart Select ON: Logo par 1 baar tap karo, sirf logo select hoga!"
+        }
+
+        btnModeBrush.setOnClickListener {
+            logoRemoverPreview.smartWandMode = false
+            btnModeBrush.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#7C3AED"))
+            btnModeBrush.setTextColor(Color.WHITE)
+            btnModeWand.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#272730"))
+            btnModeWand.setTextColor(Color.parseColor("#A1A1AA"))
+            tvStatus.text = "Finger Brush ON: 2 ungli se Zoom karo, 1 ungli se paint karo."
+        }
 
         etOverlayText.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -768,7 +802,8 @@ class MainActivity : AppCompatActivity() {
                         maskRes.minX,
                         maskRes.minY,
                         maskRes.maxX,
-                        maskRes.maxY
+                        maskRes.maxY,
+                        seekBlurStrength.progress
                     )
                     maskRes.maskBitmap.recycle()
                     res

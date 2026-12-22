@@ -12,6 +12,7 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import kotlin.math.abs
 
 class LogoRemoverView @JvmOverloads constructor(
     context: Context,
@@ -34,10 +35,11 @@ class LogoRemoverView @JvmOverloads constructor(
     var previewBitmap: Bitmap? = null
         set(value) {
             field = value
+            clearWandMask()
             invalidate()
         }
 
-    /** True = Photo Pinch-Zoom Finger Brush; False = Video Tight Red Box */
+    /** True = Photo Mode (Smart Wand or Brush + Pinch-Zoom); False = Video Tight Red Box */
     var brushMode: Boolean = false
         set(value) {
             field = value
@@ -46,6 +48,10 @@ class LogoRemoverView @JvmOverloads constructor(
             invalidate()
         }
 
+    /** True = 1-Tap Smart Magic Wand Select; False = Manual Finger Brush */
+    var smartWandMode: Boolean = true
+
+    /** Controls Brush diameter in Brush mode, and Color Tolerance (25..95) in 1-Tap Smart mode */
     var brushSizePx: Float = 32f
         set(value) {
             field = value.coerceIn(10f, 95f)
@@ -78,6 +84,13 @@ class LogoRemoverView @JvmOverloads constructor(
 
     private val strokes = mutableListOf<BrushStroke>()
     private var activeStroke: BrushStroke? = null
+    private var wandMaskBmp: Bitmap? = null
+    private var wandHasPixels = false
+    private var wandMinX = 0
+    private var wandMinY = 0
+    private var wandMaxX = 0
+    private var wandMaxY = 0
+
     private var touchX = -1f
     private var touchY = -1f
     private var isTouching = false
@@ -172,21 +185,167 @@ class LogoRemoverView @JvmOverloads constructor(
         invalidate()
     }
 
-    fun hasMask(): Boolean = strokes.isNotEmpty()
+    fun hasMask(): Boolean = strokes.isNotEmpty() || wandHasPixels
+
+    private fun clearWandMask() {
+        wandMaskBmp?.recycle()
+        wandMaskBmp = null
+        wandHasPixels = false
+    }
 
     fun clearMask() {
         strokes.clear()
         activeStroke = null
+        clearWandMask()
+        invalidate()
+    }
+
+    /** 1-Tap Magic Wand: local BFS flood-fill from tapped pixel selecting ONLY connected logo pixels! */
+    private fun performSmartWandSelect(fx: Float, fy: Float) {
+        val src = previewBitmap ?: return
+        val w = src.width
+        val h = src.height
+        if (w <= 2 || h <= 2) return
+
+        val sx = (fx * w).toInt().coerceIn(0, w - 1)
+        val sy = (fy * h).toInt().coerceIn(0, h - 1)
+
+        // Local ROI around tap point so it runs in <30ms even on 4K photos & never leaks across whole image
+        val maxRadius = (minOf(w, h) * 0.22f).toInt().coerceIn(80, 260)
+        val rx0 = (sx - maxRadius).coerceAtLeast(0)
+        val ry0 = (sy - maxRadius).coerceAtLeast(0)
+        val rx1 = (sx + maxRadius).coerceAtMost(w - 1)
+        val ry1 = (sy + maxRadius).coerceAtMost(h - 1)
+        val rw = rx1 - rx0 + 1
+        val rh = ry1 - ry0 + 1
+
+        val pixels = IntArray(rw * rh)
+        src.getPixels(pixels, 0, rw, rx0, ry0, rw, rh)
+
+        val lsx = sx - rx0
+        val lsy = sy - ry0
+        val seedColor = pixels[lsy * rw + lsx]
+        val sr = Color.red(seedColor)
+        val sg = Color.green(seedColor)
+        val sb = Color.blue(seedColor)
+
+        // Color tolerance scaled from brushSizePx (10..95 -> tolerance 24..90)
+        val tol = (18 + (brushSizePx * 0.78f)).toInt().coerceIn(22, 95)
+
+        val visited = BooleanArray(rw * rh)
+        val selected = BooleanArray(rw * rh)
+        val queue = IntArray(rw * rh)
+        var head = 0
+        var tail = 0
+        val startIdx = lsy * rw + lsx
+        visited[startIdx] = true
+        selected[startIdx] = true
+        queue[tail++] = startIdx
+
+        val dx4 = intArrayOf(1, -1, 0, 0)
+        val dy4 = intArrayOf(0, 0, 1, -1)
+
+        while (head < tail) {
+            val cur = queue[head++]
+            val cx = cur % rw
+            val cy = cur / rw
+            for (d in 0 until 4) {
+                val nx = cx + dx4[d]
+                val ny = cy + dy4[d]
+                if (nx in 0 until rw && ny in 0 until rh) {
+                    val nIdx = ny * rw + nx
+                    if (!visited[nIdx]) {
+                        visited[nIdx] = true
+                        val c = pixels[nIdx]
+                        val diff = abs(Color.red(c) - sr) + abs(Color.green(c) - sg) + abs(Color.blue(c) - sb)
+                        if (diff <= tol * 3 / 2) {
+                            selected[nIdx] = true
+                            queue[tail++] = nIdx
+                        }
+                    }
+                }
+            }
+        }
+
+        // Dilate selection by 2px to cleanly capture anti-aliased logo edges!
+        val dilated = BooleanArray(rw * rh)
+        var localMinX = rw
+        var localMinY = rh
+        var localMaxX = 0
+        var localMaxY = 0
+        for (y in 0 until rh) {
+            val rowOff = y * rw
+            for (x in 0 until rw) {
+                if (!selected[rowOff + x]) continue
+                for (dy in -2..2) {
+                    val ny = y + dy
+                    if (ny !in 0 until rh) continue
+                    val nRow = ny * rw
+                    for (dx in -2..2) {
+                        val nx = x + dx
+                        if (nx !in 0 until rw) continue
+                        dilated[nRow + nx] = true
+                        if (nx < localMinX) localMinX = nx
+                        if (nx > localMaxX) localMaxX = nx
+                        if (ny < localMinY) localMinY = ny
+                        if (ny > localMaxY) localMaxY = ny
+                    }
+                }
+            }
+        }
+
+        val mask = wandMaskBmp?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+            setHasAlpha(true)
+            wandMaskBmp = this
+        }
+
+        val outPixels = IntArray(rw * rh)
+        mask.getPixels(outPixels, 0, rw, rx0, ry0, rw, rh)
+        val highlightColor = Color.argb(160, 244, 63, 94)
+        for (i in 0 until rw * rh) {
+            if (dilated[i]) outPixels[i] = highlightColor
+        }
+        mask.setPixels(outPixels, 0, rw, rx0, ry0, rw, rh)
+
+        val gx0 = rx0 + localMinX
+        val gy0 = ry0 + localMinY
+        val gx1 = rx0 + localMaxX
+        val gy1 = ry0 + localMaxY
+        if (!wandHasPixels) {
+            wandMinX = gx0; wandMinY = gy0; wandMaxX = gx1; wandMaxY = gy1
+            wandHasPixels = true
+        } else {
+            wandMinX = minOf(wandMinX, gx0)
+            wandMinY = minOf(wandMinY, gy0)
+            wandMaxX = maxOf(wandMaxX, gx1)
+            wandMaxY = maxOf(wandMaxY, gy1)
+        }
         invalidate()
     }
 
     fun buildMaskForBitmap(imgW: Int, imgH: Int): MaskResult? {
-        if (strokes.isEmpty() || imgW <= 0 || imgH <= 0) return null
+        if (!hasMask() || imgW <= 0 || imgH <= 0) return null
         val maskBmp = Bitmap.createBitmap(imgW, imgH, Bitmap.Config.ARGB_8888)
         maskBmp.setHasAlpha(true)
         val c = Canvas(maskBmp)
-        val scaleToImg = if (imgRect.width() > 1f) (imgW / imgRect.width()) else 1f
 
+        var minX = imgW
+        var minY = imgH
+        var maxX = 0
+        var maxY = 0
+
+        // Include 1-Tap Magic Wand mask if present
+        val wm = wandMaskBmp
+        if (wandHasPixels && wm != null) {
+            c.drawBitmap(wm, null, RectF(0f, 0f, imgW.toFloat(), imgH.toFloat()), null)
+            minX = minOf(minX, wandMinX)
+            minY = minOf(minY, wandMinY)
+            maxX = maxOf(maxX, wandMaxX)
+            maxY = maxOf(maxY, wandMaxY)
+        }
+
+        // Include manual Finger Brush strokes if present
+        val scaleToImg = if (imgRect.width() > 1f) (imgW / imgRect.width()) else 1f
         val pStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.RED
             style = Paint.Style.STROKE
@@ -197,11 +356,6 @@ class LogoRemoverView @JvmOverloads constructor(
             color = Color.RED
             style = Paint.Style.FILL
         }
-
-        var minX = imgW
-        var minY = imgH
-        var maxX = 0
-        var maxY = 0
 
         for (s in strokes) {
             if (s.points.isEmpty()) continue
@@ -267,6 +421,12 @@ class LogoRemoverView @JvmOverloads constructor(
 
             canvas.drawBitmap(bmp, null, imgRect, null)
             canvas.clipRect(imgRect)
+
+            val wm = wandMaskBmp
+            if (wandHasPixels && wm != null) {
+                canvas.drawBitmap(wm, null, imgRect, null)
+            }
+
             for (s in strokes) {
                 if (s.points.isEmpty()) continue
                 brushDrawPaint.strokeWidth = s.radiusPxView * 2f
@@ -286,7 +446,7 @@ class LogoRemoverView @JvmOverloads constructor(
             }
             canvas.restore()
 
-            if (isTouching && !wasMultiTouch && touchX >= 0f && touchY >= 0f) {
+            if (!smartWandMode && isTouching && !wasMultiTouch && touchX >= 0f && touchY >= 0f) {
                 canvas.drawCircle(touchX, touchY, brushSizePx / 2f, brushCursorPaint)
             }
             if (zoomScale > 1.05f) {
@@ -335,17 +495,18 @@ class LogoRemoverView @JvmOverloads constructor(
                     isTouching = true
                     touchX = event.x
                     touchY = event.y
-                    val pt = screenToImageFrac(event.x, event.y)
-                    val stroke = BrushStroke(radiusPxView = (brushSizePx / 2f) / zoomScale)
-                    stroke.points.add(pt)
-                    strokes.add(stroke)
-                    activeStroke = stroke
-                    invalidate()
+                    if (!smartWandMode) {
+                        val pt = screenToImageFrac(event.x, event.y)
+                        val stroke = BrushStroke(radiusPxView = (brushSizePx / 2f) / zoomScale)
+                        stroke.points.add(pt)
+                        strokes.add(stroke)
+                        activeStroke = stroke
+                        invalidate()
+                    }
                     return true
                 }
 
                 MotionEvent.ACTION_POINTER_DOWN -> {
-                    // User placed 2nd finger -> cancel accidental 1-finger tap dot and switch to Zoom/Pan!
                     wasMultiTouch = true
                     val cur = activeStroke
                     if (cur != null && cur.points.size <= 3) {
@@ -373,7 +534,7 @@ class LogoRemoverView @JvmOverloads constructor(
                         invalidate()
                         return true
                     }
-                    if (!wasMultiTouch) {
+                    if (!wasMultiTouch && !smartWandMode) {
                         touchX = event.x
                         touchY = event.y
                         val pt = screenToImageFrac(event.x, event.y)
@@ -384,6 +545,10 @@ class LogoRemoverView @JvmOverloads constructor(
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (event.actionMasked == MotionEvent.ACTION_UP && smartWandMode && !wasMultiTouch) {
+                        val pt = screenToImageFrac(event.x, event.y)
+                        performSmartWandSelect(pt.first, pt.second)
+                    }
                     isTouching = false
                     activeStroke = null
                     wasMultiTouch = false
