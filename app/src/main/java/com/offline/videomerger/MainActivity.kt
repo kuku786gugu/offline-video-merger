@@ -110,6 +110,10 @@ class MainActivity : AppCompatActivity() {
 
     // Merge Tab
     private lateinit var tvStats: TextView
+    private lateinit var tvEmptyQueueHint: TextView
+    private lateinit var tvFastBadge: TextView
+    private lateinit var btnToggleMergeSettings: Button
+    private lateinit var panelMergeAdvanced: View
     private lateinit var tvStatus: TextView
     private lateinit var etOutputName: EditText
     private lateinit var spMode: Spinner
@@ -431,6 +435,10 @@ class MainActivity : AppCompatActivity() {
         )
 
         tvStats = findViewById(R.id.tvStats)
+        tvEmptyQueueHint = findViewById(R.id.tvEmptyQueueHint)
+        tvFastBadge = findViewById(R.id.tvFastBadge)
+        btnToggleMergeSettings = findViewById(R.id.btnToggleMergeSettings)
+        panelMergeAdvanced = findViewById(R.id.panelMergeAdvanced)
         tvStatus = findViewById(R.id.tvStatus)
         etOutputName = findViewById(R.id.etOutputName)
         spMode = findViewById(R.id.spMode)
@@ -558,7 +566,22 @@ class MainActivity : AppCompatActivity() {
         rvQueue.layoutManager = LinearLayoutManager(this)
         rvQueue.adapter = adapter
 
-        spMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("Auto Smart (Best)", "Fast Copy (0% Loss)", "Universal Safe (All Formats)"))
+        spMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("⚡ Super Fast Auto (Best)", "Instant Fast Copy", "Universal (Alag Formats)"))
+        btnToggleMergeSettings.setOnClickListener {
+            val showing = panelMergeAdvanced.visibility == View.VISIBLE
+            panelMergeAdvanced.visibility = if (showing) View.GONE else View.VISIBLE
+            btnToggleMergeSettings.text = if (showing) "⚙️ Settings" else "▲ Hide"
+        }
+        spMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                tvFastBadge.text = when (pos) {
+                    0 -> "⚡ Super Fast Mode: ON (Auto)"
+                    1 -> "⚡ Instant Fast Copy (0% Loss)"
+                    else -> "🔧 Universal Mode (Slow, All Formats)"
+                }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
         spResolution.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("Match 1st Video", "1080p (16:9)", "720p (16:9)", "1080p Shorts (9:16)", "720p Shorts (9:16)"))
         spCutMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("Fast Cut (Instant, 0% Loss)", "Safe Cut (Re-encode)"))
         spFontStyle.adapter = ArrayAdapter(
@@ -1013,7 +1036,8 @@ class MainActivity : AppCompatActivity() {
         val totalDur = queue.sumOf { it.durationSec }
         val totalSize = queue.sumOf { it.sizeBytes }
         tvStats.text =
-            "Videos: ${queue.size}  |  Total Time: ${FormatUtils.formatDuration(totalDur)}  |  Size: ${FormatUtils.formatSize(totalSize)}"
+            "${queue.size} Video  •  ${FormatUtils.formatDuration(totalDur)}  •  ${FormatUtils.formatSize(totalSize)}"
+        tvEmptyQueueHint.visibility = if (queue.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun probeUri(uri: Uri): VideoItem? {

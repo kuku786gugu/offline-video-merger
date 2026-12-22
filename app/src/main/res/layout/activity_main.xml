@@ -25,7 +25,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="v9 • OFFLINE"
+            android:text="v10 • FAST"
             android:textColor="#86EFAC"
             android:textSize="11sp"
             android:textStyle="bold"
@@ -38,7 +38,7 @@
         android:id="@+id/btnStoragePerm"
         android:layout_width="match_parent"
         android:layout_height="38dp"
-        android:text="Allow All Files Access (For 10GB+ Fast Work)"
+        android:text="⚡ Fast Storage ON karo (10GB+ Speed ke liye)"
         android:textAllCaps="false"
         android:textSize="12sp"
         android:backgroundTint="#F59E0B"
@@ -56,47 +56,47 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabMerge"
             android:layout_width="0dp"
-            android:layout_height="38dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
-            android:text="Merge"
+            android:text="🎬 Merge"
             android:textAllCaps="false"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold"
             android:paddingHorizontal="2dp"
-            android:layout_marginEnd="3dp" />
+            android:layout_marginEnd="4dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabCut"
             android:layout_width="0dp"
-            android:layout_height="38dp"
-            android:layout_weight="1"
-            android:text="Cut"
+            android:layout_height="44dp"
+            android:layout_weight="0.9"
+            android:text="✂️ Cut"
             android:textAllCaps="false"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold"
             android:paddingHorizontal="2dp"
-            android:layout_marginEnd="3dp" />
+            android:layout_marginEnd="4dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabOverlay"
             android:layout_width="0dp"
-            android:layout_height="38dp"
-            android:layout_weight="1.2"
-            android:text="Logo/Text"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:text="🏷️ Logo"
             android:textAllCaps="false"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold"
             android:paddingHorizontal="2dp"
-            android:layout_marginEnd="3dp" />
+            android:layout_marginEnd="4dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnTabRemoveLogo"
             android:layout_width="0dp"
-            android:layout_height="38dp"
-            android:layout_weight="1.25"
-            android:text="Remove Logo"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:text="✨ Erase"
             android:textAllCaps="false"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold"
             android:paddingHorizontal="2dp" />
     </LinearLayout>
@@ -215,7 +215,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- TAB 1: MERGE -->
+    <!-- TAB 1: MERGE (Ultra-Simple 3-Step UI) -->
     <LinearLayout
         android:id="@+id/sectionMerge"
         android:layout_width="match_parent"
@@ -227,23 +227,26 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:layout_marginBottom="6dp">
+            android:layout_marginBottom="8dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnAddVideos"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="52dp"
                 android:layout_weight="1"
-                android:text="+ Add Videos (Any Format)"
+                android:text="+ Video Chuno (Add Videos)"
                 android:textAllCaps="false"
+                android:textSize="15sp"
+                android:textStyle="bold"
                 android:layout_marginEnd="8dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnClearAll"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="52dp"
                 android:text="Clear"
                 android:textAllCaps="false"
+                android:textSize="13sp"
                 android:backgroundTint="#EF4444"
                 android:textColor="#FFFFFF" />
         </LinearLayout>
@@ -252,63 +255,120 @@
             android:id="@+id/tvStats"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Videos: 0  |  Total Time: 0m 00s  |  Size: 0 B"
-            android:textColor="#CBD5E1"
-            android:textSize="12sp"
+            android:text="0 Video  •  0m 00s  •  0 B"
+            android:textColor="#E2E8F0"
+            android:textSize="13sp"
             android:background="#1E293B"
-            android:padding="8dp"
+            android:padding="10dp"
             android:layout_marginBottom="6dp" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvQueue"
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:background="#0B1220"
-            android:padding="6dp"
-            android:layout_marginBottom="6dp" />
+            android:layout_marginBottom="8dp">
 
-        <EditText
-            android:id="@+id/etOutputName"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Output File Name (e.g. Full_Video.mp4)"
-            android:text="Merged_Video.mp4"
-            android:textColor="#F8FAFC"
-            android:textColorHint="#94A3B8"
-            android:background="#1E293B"
-            android:padding="9dp"
-            android:singleLine="true"
-            android:layout_marginBottom="6dp" />
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvQueue"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="6dp" />
 
+            <TextView
+                android:id="@+id/tvEmptyQueueHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:padding="20dp"
+                android:text="1. Upar '+ Video Chuno' dabao\n2. Videos select karo\n3. Niche green button dabao — bas!"
+                android:textColor="#64748B"
+                android:textSize="15sp"
+                android:lineSpacingExtra="6dp" />
+        </FrameLayout>
+
+        <!-- Clean 1-line Speed Badge + Optional Settings Toggle -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
+            android:gravity="center_vertical"
             android:layout_marginBottom="6dp">
 
-            <Spinner
-                android:id="@+id/spMode"
+            <TextView
+                android:id="@+id/tvFastBadge"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="#1E293B"
-                android:layout_marginEnd="6dp" />
+                android:text="⚡ Super Fast Mode: ON (Auto)"
+                android:textColor="#86EFAC"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
-            <Spinner
-                android:id="@+id/spResolution"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:background="#1E293B" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnToggleMergeSettings"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:text="⚙️ Settings"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                android:paddingHorizontal="10dp"
+                android:backgroundTint="#1E293B"
+                android:textColor="#CBD5E1" />
+        </LinearLayout>
+
+        <!-- Hidden by default so UI stays super clean! -->
+        <LinearLayout
+            android:id="@+id/panelMergeAdvanced"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:layout_marginBottom="6dp">
+
+            <EditText
+                android:id="@+id/etOutputName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="File Name (e.g. Full_Video.mp4)"
+                android:text="Merged_Video.mp4"
+                android:textColor="#F8FAFC"
+                android:textColorHint="#94A3B8"
+                android:background="#1E293B"
+                android:padding="10dp"
+                android:singleLine="true"
+                android:layout_marginBottom="6dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Spinner
+                    android:id="@+id/spMode"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:background="#1E293B"
+                    android:layout_marginEnd="6dp" />
+
+                <Spinner
+                    android:id="@+id/spResolution"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:background="#1E293B" />
+            </LinearLayout>
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnMerge"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:text="Merge &amp; Save Video"
+            android:layout_height="56dp"
+            android:text="✅ Merge &amp; Save Karo"
             android:textAllCaps="false"
+            android:textSize="16sp"
             android:textStyle="bold"
             android:backgroundTint="#22C55E"
             android:textColor="#052E16" />
@@ -911,9 +971,9 @@
         android:id="@+id/tvStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Ready — Merge, Cut, Logo/Text ya Remove Logo tab choose karo"
-        android:textColor="#94A3B8"
-        android:textSize="12sp"
+        android:text="Ready! Upar se Video chuno aur green button dabao."
+        android:textColor="#E2E8F0"
+        android:textSize="13sp"
         android:layout_marginTop="4dp" />
 
 </LinearLayout>
